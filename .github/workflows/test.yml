@@ -93,18 +93,18 @@ jobs:
         run: |
           upStream=https://github.com/${{ matrix.userName }}/${{ matrix.repoName }}
           echo "upStream=$upStream" >> $GITHUB_ENV
-          # 先用带 GITHUB_TOKEN 的 API 取（限额 5000/小时），重试 3 次；
-          # 旧写法无 token，API 限流/失败时 jq 会吐出字面量 null，
-          # 后面 git checkout null 直接报错（run 47626517169 黑/黑手机版就是这么死的）。
+          # 主办法：git ls-remote（和后面 clone 走同一条 git 通道，
+          # 前面两跑证明 curl 抓网页 / 调 API 在 runner 上会同时抽风，
+          # 但 git 通道每次都通）。
           commit=""
           for i in 1 2 3; do
-            commit=$(curl -s -H "Authorization: Bearer $GITHUB_TOKEN" "https://api.github.com/repos/${{ matrix.userName }}/${{ matrix.repoName }}/commits/${{ matrix.branchName }}?per_page=1" | jq -r '.sha // empty')
+            commit=$(git ls-remote "$upStream.git" "refs/heads/${{ matrix.branchName }}" | awk '{print $1}')
             if [[ "$commit" =~ ^[0-9a-f]{40}$ ]]; then break; fi
             commit=""
             sleep 5
           done
           if [[ -z "$commit" ]]; then
-            commit=$(curl -sL $upStream/commits/${{ matrix.branchName }} |grep -o "/${{ matrix.userName }}/${{ matrix.repoName }}/commit/[a-z0-9]\+" |head -1 | cut -d\/ -f5)
+            commit=$(curl -s -H "Authorization: Bearer $GITHUB_TOKEN" "https://api.github.com/repos/${{ matrix.userName }}/${{ matrix.repoName }}/commits/${{ matrix.branchName }}?per_page=1" | jq -r '.sha // empty')
           fi
           if ! [[ "$commit" =~ ^[0-9a-f]{40}$ ]]; then
             echo "::error::上游最新提交取不到（不是 40 位 SHA）：${commit:-空}"
