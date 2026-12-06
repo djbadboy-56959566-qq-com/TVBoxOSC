@@ -16,33 +16,33 @@
 | 机型 | 首选 | 备选 |
 | --- | --- | --- |
 | 老电视/老盒子，Android 4.4，32 位 | 白盒子 `java32`，或 `java` 通用 | 只能白盒子，黑盒子和彩盒子都装不了 |
-| 老电视/老盒子，Android 5~6，32 位 | 白盒子 `java32` | 黑盒子 `armeabi-generic-java` |
-| 老电视/老盒子，Android 5~6，64 位 | 白盒子 `java64` | 黑盒子 `arm64-generic-java` |
-| 新电视/新盒子，Android 7+，64 位 | 彩盒子 `leanback-arm64_v8a` | 黑盒子 `arm64-generic-java`、白盒子 `java64` |
-| 新电视/新盒子，Android 7+，32 位 | 彩盒子 `leanback-armeabi_v7a` | 黑盒子 `armeabi-generic-java`、白盒子 `java32` |
+| 老电视/老盒子，Android 5~6，32 位 | 白盒子 `java32` | 黑盒子 `armeabi-generic-java`、彩盒子 `leanback-java-armeabi_v7a` |
+| 老电视/老盒子，Android 5~6，64 位 | 白盒子 `java64` | 黑盒子 `arm64-generic-java`、彩盒子 `leanback-java-arm64_v8a` |
+| 新电视/新盒子，Android 7+，64 位 | 彩盒子 `leanback-java-arm64_v8a` | 黑盒子 `arm64-generic-java`、白盒子 `java64` |
+| 新电视/新盒子，Android 7+，32 位 | 彩盒子 `leanback-java-armeabi_v7a` | 黑盒子 `armeabi-generic-java`、白盒子 `java32` |
 | 海信电视 | 黑盒子 `arm64-hisense-java`（64 位）或 `armeabi-hisense-java`（32 位） | 不是海信不要装 hisense 版 |
 
 ### 手机 / 平板
 
 | 机型 | 首选 | 备选 |
 | --- | --- | --- |
-| 新手机/平板，Android 7+，64 位 | 彩盒子 `mobile-arm64_v8a`，触摸竖屏 | kertou 手机版、白盒子手机版 `java64` |
-| 老手机/平板，Android 7+，32 位 | 彩盒子 `mobile-armeabi_v7a` | 白盒子手机版 `java32` |
-| 手机/平板，Android 5~6，32 位 | 白盒子手机版 `java32` | 白盒子 TV 版 `java32`，也能装，就是电视界面 |
-| 手机/平板，Android 5~6，64 位 | 白盒子手机版 `java64` | 白盒子 TV 版 `java64` |
+| 新手机/平板，Android 7+，64 位 | 彩盒子 `mobile-java-arm64_v8a`，触摸竖屏 | kertou 手机版、白盒子手机版 `java64` |
+| 老手机/平板，Android 7+，32 位 | 彩盒子 `mobile-java-armeabi_v7a` | 白盒子手机版 `java32` |
+| 手机/平板，Android 5~6，32 位 | 白盒子手机版 `java32` | 彩盒子 `mobile-java-armeabi_v7a`、白盒子 TV 版 `java32`，也能装，就是电视界面 |
+| 手机/平板，Android 5~6，64 位 | 白盒子手机版 `java64` | 彩盒子 `mobile-java-arm64_v8a`、白盒子 TV 版 `java64` |
 | 手机/平板，Android 4.4 | 只能白盒子 TV 版 `java` 通用，电视界面 | 手机版都装不了 |
 
 ## 白盒子 / 黑盒子 / 彩盒子 / 白盒子手机版 / kertou 手机版怎么选
 
 |  | ⬜ 白盒子 | ⬛ 黑盒子 | 🟦 彩盒子（OK 影视） | 白盒子手机版 | kertou 手机版 |
 | --- | --- | --- | --- | --- | --- |
-| 源码 | [q215613905/TVBoxOS](https://github.com/q215613905/TVBoxOS)（Q 版） | [takagen99/Box](https://github.com/takagen99/Box)（T 版 / taka 版） | [FongMi/TV](https://github.com/FongMi/TV)（fongmi 分支，彩盒子） | [liukiss/TVBoxOS-MultiwarehouseToMobile](https://github.com/liukiss/TVBoxOS-MultiwarehouseToMobile)（多仓手机移植版） | [kertou/TVBox-mobile](https://github.com/kertou/TVBox-mobile) |
+| 源码 | [q215613905/TVBoxOS](https://github.com/q215613905/TVBoxOS)（Q 版） | [takagen99/Box](https://github.com/takagen99/Box)（T 版 / taka 版） | [okcaptain/TV](https://github.com/okcaptain/TV)（release 分支，OK 哥在老 FongMi 基础上接着做的版本，2.5.8） | [liukiss/TVBoxOS-MultiwarehouseToMobile](https://github.com/liukiss/TVBoxOS-MultiwarehouseToMobile)（多仓手机移植版） | [kertou/TVBox-mobile](https://github.com/kertou/TVBox-mobile) |
 | 包名 | `com.github.tvbox.osc.jun` | `com.github.tvbox.osc.tk`（海信版 `com.github.hisense.osc.tk`） | `com.fongmi.android.tv` | `com.github.tvbox.osc.jun`，与白盒子 TV 版相同 | `com.kertou.tvplayer` |
 | 点播 / 直播 | ✅ 都支持 | ✅ 都支持 | ✅ 都支持 | ✅ 都支持 | ✅ 都支持 |
-| 最低安卓 | Android 4.4+（64 位版要 Android 5.0+） | Android 5.0+，**Android 4.x 装不了** | Android 7.0+，**Android 6 及以下装不了** | Android 5.0+ | Android 7.0+，**只支持 64 位** |
-| 手机版 / 电视版 | 不分，只有一个电视界面 | 不分，只有一个电视界面 | 分 `mobile` 手机版 / `leanback` 电视版，两个版 | 只有竖屏手机版 | 只有竖屏手机版 |
-| 特点 | 兼容性最好，老设备首选 | 全黑现代界面，聚合搜索、阿里云盘挂载、多 jar、直播 EPG 预览 | 深度定制、遥控器友好，解码兼容性好 | 白盒子 TV 版的竖屏移植，多仓多线路 | Material 3 竖屏、离线缓存，兼容 TVBox 通用数据源 |
-| 包数 | 6 个 | 8 个 | 4 个 | 6 个 | 1 个 |
+| 最低安卓 | Android 4.4+（64 位版要 Android 5.0+） | Android 5.0+，**Android 4.x 装不了** | Android 5.0+，**Android 4.x 装不了** | Android 5.0+ | Android 7.0+，**只支持 64 位** |
+| 手机版 / 电视版 | 不分，只有一个电视界面 | 不分，只有一个电视界面 | 分 `mobile` 手机版 / `leanback` 电视版，还分 java/python、x86/arm64/armeabi | 只有竖屏手机版 | 只有竖屏手机版 |
+| 特点 | 兼容性最好，老设备首选 | 全黑现代界面，聚合搜索、阿里云盘挂载、多 jar、直播 EPG 预览 | 老 FongMi 2.5.8 底子，播放器可选系统/IJK/EXO，解码兼容性好 | 白盒子 TV 版的竖屏移植，多仓多线路 | Material 3 竖屏、离线缓存，兼容 TVBox 通用数据源 |
+| 包数 | 6 个 | 8 个 | 12 个 | 6 个 | 1 个 |
 
 白盒子、黑盒子、彩盒子、kertou 手机版包名各不相同，可以同时安装。白盒子手机版与白盒子 TV 版包名相同，不能同时装；彩盒子的 mobile 和 leanback 包名相同，也不能同时装，装一个会覆盖另一个。
 
@@ -74,16 +74,24 @@ java 版跑 jar 爬虫，默认选它；只有配置明确要 `.py` 源时才选
 
 不是海信电视不要装 hisense 版；黑盒子没有通用架构包，32 / 64 位必须选对，不确定架构时装白盒子 java 通用版。
 
-### 彩盒子（OK 影视）4 个包（只保留 mobile、leanback 两个版）
+### 彩盒子（OK 影视）12 个包（leanback / mobile × java / python × x86 / arm64 / armeabi）
 
 | 文件 | 版本 / 架构 | 适用机型 |
 | --- | --- | --- |
-| `TVBox_FongMi_<时间>-leanback-arm64_v8a.apk` | 电视版 / 64 位 | 新电视、新盒子，遥控器操作，首选 |
-| `TVBox_FongMi_<时间>-leanback-armeabi_v7a.apk` | 电视版 / 32 位 | 老电视、老盒子，遥控器操作 |
-| `TVBox_FongMi_<时间>-mobile-arm64_v8a.apk` | 手机版 / 64 位 | 新手机、新平板，触摸操作 |
-| `TVBox_FongMi_<时间>-mobile-armeabi_v7a.apk` | 手机版 / 32 位 | 老手机、老平板，触摸操作 |
+| `TVBox_okcaptain_<时间>-leanback-java-arm64_v8a.apk` | 电视版 / java / 64 位 | 新电视、新盒子，遥控器操作，首选 |
+| `TVBox_okcaptain_<时间>-leanback-java-armeabi_v7a.apk` | 电视版 / java / 32 位 | 老电视、老盒子（Android 5.0+），遥控器操作 |
+| `TVBox_okcaptain_<时间>-leanback-java-x86.apk` | 电视版 / java / x86 | x86 架构的电视、盒子 |
+| `TVBox_okcaptain_<时间>-leanback-python-arm64_v8a.apk` | 电视版 / python / 64 位 | 新电视、新盒子，源需要 `.py` 时 |
+| `TVBox_okcaptain_<时间>-leanback-python-armeabi_v7a.apk` | 电视版 / python / 32 位 | 老电视、老盒子，源需要 `.py` 时 |
+| `TVBox_okcaptain_<时间>-leanback-python-x86.apk` | 电视版 / python / x86 | x86 架构，源需要 `.py` 时 |
+| `TVBox_okcaptain_<时间>-mobile-java-arm64_v8a.apk` | 手机版 / java / 64 位 | 新手机、新平板，触摸操作 |
+| `TVBox_okcaptain_<时间>-mobile-java-armeabi_v7a.apk` | 手机版 / java / 32 位 | 老手机、老平板（Android 5.0+），触摸操作 |
+| `TVBox_okcaptain_<时间>-mobile-java-x86.apk` | 手机版 / java / x86 | x86 架构的手机、平板 |
+| `TVBox_okcaptain_<时间>-mobile-python-arm64_v8a.apk` | 手机版 / python / 64 位 | 新手机、新平板，源需要 `.py` 时 |
+| `TVBox_okcaptain_<时间>-mobile-python-armeabi_v7a.apk` | 手机版 / python / 32 位 | 老手机、老平板，源需要 `.py` 时 |
+| `TVBox_okcaptain_<时间>-mobile-python-x86.apk` | 手机版 / python / x86 | x86 架构，源需要 `.py` 时 |
 
-电视、盒子装 leanback，手机、平板装 mobile。
+电视、盒子装 leanback，手机、平板装 mobile；java 版默认选它，只有源明确要 `.py` 时才选 python 版。
 
 ### 白盒子手机版 6 个包（竖屏手机版）
 
@@ -111,6 +119,6 @@ This repo relies on the following third-party projects:
 - [CatVodTVOfficial/TVBoxOSC](https://github.com/CatVodTVOfficial/TVBoxOSC)
 - [q215613905/TVBoxOS](https://github.com/q215613905/TVBoxOS) (Updated: 89ec1b7504426b3ff5e9d0996c3bbf50c9d2eff0)
 - [takagen99/Box](https://github.com/takagen99/Box) (Updated: 258a5fef61578869ae905ca230bdde9e99fc19a8)
-- [FongMi/TV](https://github.com/FongMi/TV) (Updated: 8ab53f37d25cdd6307f28b5fc86a3f459d6e763e)
+- [okcaptain/TV](https://github.com/okcaptain/TV) (Updated: 2362d6845f4b91b7846b5cd77f947cd5884e0894)
 - [liukiss/TVBoxOS-MultiwarehouseToMobile](https://github.com/liukiss/TVBoxOS-MultiwarehouseToMobile) (Updated: 4b5565c2b70233e44481966d52ce58494afadadf)
 - [kertou/TVBox-mobile](https://github.com/kertou/TVBox-mobile) (Updated: 423144c0380127c8fe4e1cbc6adbf7f25792923f)
