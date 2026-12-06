@@ -1,10 +1,12 @@
 name: Test
 
-# 监控三个上游，每天 14:59（北京时间）检查一次；哪个上游有新提交，
+# 监控五个上游，每天 14:59（北京时间）检查一次；哪个上游有新提交，
 # 就只重编、只换那个壳，其他壳不动、不重编。
 # 发布：所有壳共用一个 Release（tag: latest），说明里分白盒子 / 黑盒子 /
-# OK 影视三段，只替换更新了的那一段。白盒子、黑盒子不分手机版/电视版，
-# 只有 OK 影视分 mobile（手机触摸）/ leanback（电视遥控）两个版。
+# 彩盒子 / 白盒子手机版 / kertou 手机版五段，只替换更新了的那一段。
+# 白盒子、黑盒子不分手机版/电视版，只有一个电视界面；彩盒子分
+# mobile（手机触摸）/ leanback（电视遥控）两个版；白盒子手机版、
+# kertou 手机版都是竖屏手机版，不出电视版。
 on:
   schedule:
     - cron: 59 6 * * *
@@ -50,8 +52,23 @@ jobs:
             branchName: fongmi
             kind: fongmi
             java_ver: 21
-            shell: OK 影视
+            shell: 彩盒子
             pkg: com.fongmi.android.tv
+            minAndroid: Android 7.0+
+          - userName: liukiss
+            repoName: TVBoxOS-MultiwarehouseToMobile
+            branchName: main
+            kind: tvbox
+            shell: 白盒子手机版
+            pkg: com.github.tvbox.osc.jun
+            minAndroid: Android 5.0+
+          - userName: kertou
+            repoName: TVBox-mobile
+            branchName: main
+            kind: kertou
+            java_ver: 17
+            shell: kertou 手机版
+            pkg: com.kertou.tvplayer
             minAndroid: Android 7.0+
     steps:
       - name: Checkout
@@ -124,6 +141,10 @@ jobs:
           # 替换Windows路径为系统Python路径
           # sed -i "s|buildPython(\"D:/Programs/Python/Python38/python.exe\")|buildPython(\"/usr/bin/python3\")|g" pyramid/build.gradle
           sed -i '/buildPython.*python.exe/d' pyramid/build.gradle
+          # 黑盒子 pyramid 里 pyquery 没锁版本，最新 2.1.0 要 cssselect>=1.5.0，
+          # Chaquopy 的源里最高只有 1.2.0，编 python 版必败；白盒子锁了 2.0.2
+          # 能编过，这里统一锁成 2.0.2（已锁的不受影响）。
+          sed -i 's/install "pyquery"/install "pyquery==2.0.2"/' pyramid/build.gradle
 
       - name: Setup Python local.properties
         if: ${{ env.commit && matrix.kind == 'tvbox' }}
@@ -152,6 +173,17 @@ jobs:
           # 不用 TVBoxOSC 那套注入方式；只写 local.properties 即可。
           cp -f ${{ github.workspace }}/.github/workflows/TVBoxOSC.jks app/TVBoxOSC.jks
           printf 'storeFile=./TVBoxOSC.jks\nkeyAlias=TVBoxOSC\nkeyPassword=TVBoxOSC\nstorePassword=TVBoxOSC\n' > local.properties
+      - name: Release Apk Sign (kertou)
+        if: ${{ env.commit && matrix.kind == 'kertou' }}
+        working-directory: TVBoxOSC
+        run: |
+          # kertou 的签名配置读的是它自己的 kertou-tvplayer.jks（仓库里没有，
+          # 密码还写在它公开的 build.gradle 里），编 release 会因找不到 keystore
+          # 失败；改成用我们自己的 TVBoxOSC.jks 签。
+          cp -f ${{ github.workspace }}/.github/workflows/TVBoxOSC.jks kertou-tvplayer.jks
+          sed -i "s/keyAlias 'kertou'/keyAlias 'TVBoxOSC'/" app/build.gradle
+          sed -i "s/keyPassword '.*'/keyPassword 'TVBoxOSC'/" app/build.gradle
+          sed -i "s/storePassword '.*'/storePassword 'TVBoxOSC'/" app/build.gradle
       - uses: actions/setup-java@v6
         if: ${{ matrix.java_ver }}
         with:
@@ -164,14 +196,36 @@ jobs:
         working-directory: TVBoxOSC
         run: |
           chmod +x gradlew
-          ./gradlew assemblerelease --build-cache --parallel --daemon --warning-mode all
+          if [ "${{ matrix.kind }}" == "kertou" ]; then
+            # kertou 只有一个包，在 app/build/outputs/apk/release/ 下，
+            # 文件名是 TVBox_v<版本>_release_<日期>.apk。
+            for file in $(find app/build/outputs/apk -name "*.apk" -print); do
+              base=$(basename "$file")
+              mv "$file" "apk/TVBox_${{ matrix.userName }}_${{ env.tag }}-$base"
+            done
+          elif [ "${{ matrix.kind }}" == "fongmi" ]; then
+            # FongMi 的 mpv/ffmpeg 两个 .aar 不在仓库里（.gitignore 排除了 lib-*.aar），
+            # 官方是运行时从 FongMi/Release 的 module 目录下载 runtime APK；
+            # verifyMpvNative 校验任务只会因这两个文件不存在而失败，跳过它，
+            # 出包不受影响（mpv 引擎在应用内运行时再下载）。
+            ./gradlew assemblerelease -x verifyLeanbackReleaseMpvNative -x verifyMobileReleaseMpvNative --build-cache --parallel --daemon --warning-mode all
+          else
+            ./gradlew assemblerelease --build-cache --parallel --daemon --warning-mode all
+          fi
       - name: Prepare App
         if: ${{ env.commit }}
         working-directory: TVBoxOSC
         run: |
           rm -rf apk/
           mkdir -p apk/
-          if [ "${{ matrix.kind }}" == "fongmi" ]; then
+          if [ "${{ matrix.kind }}" == "kertou" ]; then
+            # kertou 只有一个包，在 app/build/outputs/apk/release/ 下，
+            # 文件名是 TVBox_v<版本>_release_<日期>.apk。
+            for file in $(find app/build/outputs/apk -name "*.apk" -print); do
+              base=$(basename "$file")
+              mv "$file" "apk/TVBox_${{ matrix.userName }}_${{ env.tag }}-$base"
+            done
+          elif [ "${{ matrix.kind }}" == "fongmi" ]; then
             # FongMi 出包名是 leanback-arm64_v8a.apk / mobile-armeabi_v7a.apk，
             # 在 app/build/outputs/apk/<flavor>Release/ 下，文件名里没有 release。
             for file in $(find app/build/outputs/apk -name "*.apk" -print); do
@@ -207,10 +261,10 @@ jobs:
             echo "Commit：${{ env.commit }}"
             echo "包名：\`${{ matrix.pkg }}\`"
             echo ""
-            echo "手机版 / 电视版：只有 OK 影视分 mobile（手机触摸）和 leanback（电视遥控）两个版；白盒子、黑盒子不分手机/电视版，只有一个电视界面（遥控器为主），手机也能装。"
+            echo "手机版 / 电视版：白盒子、黑盒子不分手机/电视版，只有一个电视界面（遥控器为主），手机也能装；彩盒子分 mobile（手机触摸）和 leanback（电视遥控）两个版；白盒子手机版、kertou 手机版都是竖屏手机版，不出电视版。"
             echo ""
             if [ "${{ matrix.userName }}" == "q215613905" ]; then
-              echo "白盒子（Q 版）：点播 + 直播都支持，兼容性最好，老设备首选。最低 ${{ matrix.minAndroid }}；64 位版（java64 / python64）要 Android 5.0+。白盒子包名与黑盒子、OK 影视都不同，可以同时安装。"
+              echo "白盒子（Q 版）：点播 + 直播都支持，兼容性最好，老设备首选。最低 ${{ matrix.minAndroid }}；64 位版（java64 / python64）要 Android 5.0+。白盒子包名与黑盒子、彩盒子都不同，可以同时安装。"
               echo ""
               echo "### 支持哪些设备 / 怎么选"
               echo ""
@@ -225,7 +279,7 @@ jobs:
               echo ""
               echo "java 版跑 jar 爬虫，默认选它；只有配置明确要 .py 源时才选 python 版。"
             elif [ "${{ matrix.userName }}" == "takagen99" ]; then
-              echo "黑盒子（T 版 / taka 版）：点播 + 直播都支持，全黑现代界面，聚合搜索、阿里云盘挂载、多 jar、直播 EPG 预览。最低 ${{ matrix.minAndroid }}，**Android 4.x 装不了**。黑盒子包名与白盒子、OK 影视都不同，可以同时安装。"
+              echo "黑盒子（T 版 / taka 版）：点播 + 直播都支持，全黑现代界面，聚合搜索、阿里云盘挂载、多 jar、直播 EPG 预览。最低 ${{ matrix.minAndroid }}，**Android 4.x 装不了**。黑盒子包名与白盒子、彩盒子都不同，可以同时安装。"
               echo ""
               echo "### 支持哪些设备 / 怎么选"
               echo ""
@@ -241,8 +295,33 @@ jobs:
               echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-armeabi-hisense-python.apk | 32 位 / 海信 | 海信电视 32 位，源需要 .py 时 |"
               echo ""
               echo "不是海信电视不要装 hisense 版；黑盒子没有通用架构包，32 / 64 位必须选对，不确定架构时装白盒子 java 通用版。"
+            elif [ "${{ matrix.userName }}" == "liukiss" ]; then
+              echo "白盒子手机版（liukiss，多仓手机移植版）：竖屏手机版，点播 + 直播都支持，多仓多线路。最低 ${{ matrix.minAndroid }}。包名与白盒子 TV 版相同，不能同时装，装一个会覆盖另一个。"
+              echo ""
+              echo "### 支持哪些设备 / 怎么选"
+              echo ""
+              echo "| 文件 | 架构 | 适用机型 |"
+              echo "| --- | --- | --- |"
+              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-java.apk | 通用（32+64 位） | 不确定架构时装这个；手机、平板都能装 |"
+              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-java32.apk | 32 位 armeabi-v7a | 老手机、老平板（Android 5.0+） |"
+              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-java64.apk | 64 位 arm64-v8a | 新手机、新平板，首选 |"
+              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-python.apk | 通用（32+64 位） | 源需要 .py 爬虫时装这个，包更大 |"
+              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-python32.apk | 32 位 armeabi-v7a | 老手机、老平板，源需要 .py 时 |"
+              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-python64.apk | 64 位 arm64-v8a | 新手机、新平板，源需要 .py 时 |"
+              echo ""
+              echo "这是白盒子 TV 版的竖屏手机移植版，功能和白盒子 TV 版一样，界面是竖屏触摸的；电视、盒子不要装这个，装白盒子 TV 版。"
+            elif [ "${{ matrix.userName }}" == "kertou" ]; then
+              echo "kertou 手机版：竖屏手机版，点播 + 直播都支持，Material 3 界面、离线缓存，兼容 TVBox 通用数据源、订阅导入、Spider 扩展源。最低 ${{ matrix.minAndroid }}，只支持 64 位。包名与白盒子、黑盒子、彩盒子都不同，可以同时安装。"
+              echo ""
+              echo "### 支持哪些设备 / 怎么选"
+              echo ""
+              echo "| 文件 | 架构 | 适用机型 |"
+              echo "| --- | --- | --- |"
+              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-TVBox_v*-release-*.apk | 64 位 arm64-v8a | 新手机、新平板（Android 7.0+），只有一个包 |"
+              echo ""
+              echo "32 位手机装不了；电视、盒子不要装这个，装白盒子 TV 版或彩盒子 leanback 版。"
             else
-              echo "OK 影视（FongMi）：点播 + 直播都支持，深度定制、遥控器友好，解码兼容性好。最低 ${{ matrix.minAndroid }}，**Android 6 及以下装不了**。OK 影视包名与白盒子、黑盒子都不同，可以同时安装。"
+              echo "彩盒子（OK 影视 / FongMi）：点播 + 直播都支持，深度定制、遥控器友好，解码兼容性好。最低 ${{ matrix.minAndroid }}，**Android 6 及以下装不了**。彩盒子包名与白盒子、黑盒子都不同，可以同时安装。"
               echo ""
               echo "### 支持哪些设备 / 怎么选（只保留 mobile、leanback 两个版）"
               echo ""
@@ -302,7 +381,7 @@ jobs:
           fi
 
   publish:
-    # 一个 Release（tag: latest）装三个壳；哪个壳更新了，就只换那个壳
+    # 一个 Release（tag: latest）装五个壳；哪个壳更新了，就只换那个壳
     # 的包和说明段，其他壳不动、不重编。没有壳更新时什么都不做。
     needs: build
     if: ${{ !inputs.donotpublish }}
