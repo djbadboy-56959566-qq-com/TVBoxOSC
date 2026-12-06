@@ -10,7 +10,7 @@ name: Test
 # leanback（电视遥控）两个版，还分 java/python 两种爬虫版和
 # x86/arm64/armeabi 三种架构，共 12 个包；白盒子手机版、kertou 手机版
 # 都是竖屏手机版，不出电视版。
-# 六个壳一共 35 个包（白 6 + 黑 8 + 黑手机 2 + 彩 12 + 白手机 6 + kertou 1）。
+# 六个壳一共 41 个包（白 6 + 黑 8 + 黑手机 8 + 彩 12 + 白手机 6 + kertou 1）。
 on:
   schedule:
     - cron: 59 6 * * *
@@ -233,47 +233,40 @@ jobs:
         working-directory: TVBoxOSC
         run: |
           chmod +x gradlew
-          if [ "${{ matrix.kind }}" == "kertou" ]; then
-            # kertou 只有一个包，在 app/build/outputs/apk/release/ 下，
-            # 文件名是 TVBox_v<版本>_release_<日期>.apk。
-            for file in $(find app/build/outputs/apk -name "*.apk" -print); do
-              base=$(basename "$file")
-              mv "$file" "apk/TVBox_${{ matrix.userName }}_${{ env.tag }}-$base"
-            done
-          else
-            ./gradlew assemblerelease --build-cache --parallel --daemon --warning-mode all
-          fi
+          # 六个壳都用同一条命令编（kertou 自己的 CI 也是这条命令，
+          # baselineprofile 插件不影响纯 release 构建）。
+          ./gradlew assemblerelease --build-cache --parallel --daemon --warning-mode all
       - name: Prepare App
         if: ${{ env.commit }}
         working-directory: TVBoxOSC
         run: |
           rm -rf apk/
           mkdir -p apk/
+          # 文件名用人话：<壳名>-<口味>.apk，不带日期和用户名，
+          # 下载栏一眼能认出是哪个壳；名字固定，更新时 --clobber
+          # 直接覆盖旧包，不会越积越多。
           if [ "${{ matrix.kind }}" == "kertou" ]; then
             # kertou 只有一个包，在 app/build/outputs/apk/release/ 下，
             # 文件名是 TVBox_v<版本>_release_<日期>.apk。
             for file in $(find app/build/outputs/apk -name "*.apk" -print); do
-              base=$(basename "$file")
-              mv "$file" "apk/TVBox_${{ matrix.userName }}_${{ env.tag }}-$base"
+              mv "$file" "apk/kertou手机版.apk"
             done
           elif [ "${{ matrix.kind }}" == "ok" ]; then
             # OK 版出包名是 leanback-java-arm64_v8a.apk 这类，
             # 在 app/build/outputs/apk/<flavor>Release/ 下，文件名里没有 release。
             for file in $(find app/build/outputs/apk -name "*.apk" -print); do
               base=$(basename "$file")
-              mv "$file" "apk/TVBox_${{ matrix.userName }}_${{ env.tag }}-$base"
+              mv "$file" "apk/彩盒子-$base"
             done
           else
             for file in `find ~ -name "*release*.apk" -print`; do
-              # 获取文件的基本名称
+              # 出包名是 TVBox_release-<口味>.apk，口味里 java 就是 java 版。
               base=$(basename "$file")
-              # 如果文件是 TVBox_ 开头
-              if [[ "$base" == TVBox_* ]]; then
-                new_base=$(echo "$base" | sed "s/release/${{ matrix.userName }}_${{ env.tag }}/")
+              if [[ "$base" == TVBox_release-* ]]; then
+                new_base="${{ matrix.shell }}-${base#TVBox_release-}"
               else
-                new_base="TVBox_${{ matrix.userName }}_${{ env.tag }}.apk"
+                new_base="${{ matrix.shell }}.apk"
               fi
-              # 移动并重命名文件
               mv "$file" "apk/$new_base"
             done
           fi
@@ -292,95 +285,99 @@ jobs:
             echo "Commit：${{ env.commit }}"
             echo "包名：\`${{ matrix.pkg }}\`"
             echo ""
-            echo "手机版 / 电视版：白盒子、黑盒子不分手机/电视版，只有一个电视界面（遥控器为主），手机也能装；彩盒子分 mobile（手机触摸）和 leanback（电视遥控）两个版，还分 java/python 两种爬虫版和 x86/arm64/armeabi 三种架构；白盒子手机版、kertou 手机版都是竖屏手机版，不出电视版。"
-            echo ""
             if [ "${{ matrix.userName }}" == "q215613905" ]; then
-              echo "白盒子（Q 版）：点播 + 直播都支持，兼容性最好，老设备首选。最低 ${{ matrix.minAndroid }}；64 位版（java64 / python64）要 Android 5.0+。白盒子包名与黑盒子、彩盒子都不同，可以同时安装。"
+              echo "白盒子（Q 版）：点播 + 直播，兼容最好，老设备首选。最低 ${{ matrix.minAndroid }}，64 位版要 Android 5.0+。"
               echo ""
               echo "### 支持哪些设备 / 怎么选"
               echo ""
               echo "| 文件 | 架构 | 适用机型 |"
               echo "| --- | --- | --- |"
-              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-java.apk | 通用（32+64 位） | 不确定架构时装这个；老盒子、老电视、手机都能装 |"
-              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-java32.apk | 32 位 armeabi-v7a | 老盒子、老电视（Android 4.4+） |"
-              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-java64.apk | 64 位 arm64-v8a | 新盒子、新电视、手机、平板（Android 5.0+） |"
-              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-python.apk | 通用（32+64 位） | 源需要 .py 爬虫时装这个，包更大 |"
-              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-python32.apk | 32 位 armeabi-v7a | 老盒子、老电视，源需要 .py 时 |"
-              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-python64.apk | 64 位 arm64-v8a | 新盒子、新电视、手机，源需要 .py 时 |"
+              echo "| 白盒子-java.apk | 通用（32+64 位） | 不确定架构时装这个；老盒子、老电视、手机都能装 |"
+              echo "| 白盒子-java32.apk | 32 位 armeabi-v7a | 老盒子、老电视（Android 4.4+） |"
+              echo "| 白盒子-java64.apk | 64 位 arm64-v8a | 新盒子、新电视、手机、平板（Android 5.0+） |"
+              echo "| 白盒子-python.apk | 通用（32+64 位） | 源需要 .py 爬虫时装这个，包更大 |"
+              echo "| 白盒子-python32.apk | 32 位 armeabi-v7a | 老盒子、老电视，源需要 .py 时 |"
+              echo "| 白盒子-python64.apk | 64 位 arm64-v8a | 新盒子、新电视、手机，源需要 .py 时 |"
               echo ""
               echo "java 版跑 jar 爬虫，默认选它；只有配置明确要 .py 源时才选 python 版。"
             elif [ "${{ matrix.userName }}" == "takagen99" ]; then
-              echo "黑盒子（T 版 / taka 版）：点播 + 直播都支持，全黑现代界面，聚合搜索、阿里云盘挂载、多 jar、直播 EPG 预览。最低 ${{ matrix.minAndroid }}，**Android 4.x 装不了**。黑盒子包名与白盒子、彩盒子都不同，可以同时安装。"
+              echo "黑盒子（T 版）：点播 + 直播，全黑界面，聚合搜索、云盘挂载、多 jar、直播 EPG。最低 ${{ matrix.minAndroid }}，Android 4.x 装不了。"
               echo ""
               echo "### 支持哪些设备 / 怎么选"
               echo ""
               echo "| 文件 | 架构 / 品牌 | 适用机型 |"
               echo "| --- | --- | --- |"
-              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-arm64-generic-java.apk | 64 位 / 通用 | 新盒子、新电视、手机、平板，首选 |"
-              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-armeabi-generic-java.apk | 32 位 / 通用 | 老盒子、老电视（Android 5.0+） |"
-              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-arm64-hisense-java.apk | 64 位 / 海信 | 海信电视 64 位 |"
-              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-armeabi-hisense-java.apk | 32 位 / 海信 | 海信电视 32 位 |"
-              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-arm64-generic-python.apk | 64 位 / 通用 | 新设备，源需要 .py 时 |"
-              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-armeabi-generic-python.apk | 32 位 / 通用 | 老设备，源需要 .py 时 |"
-              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-arm64-hisense-python.apk | 64 位 / 海信 | 海信电视 64 位，源需要 .py 时 |"
-              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-armeabi-hisense-python.apk | 32 位 / 海信 | 海信电视 32 位，源需要 .py 时 |"
+              echo "| 黑盒子-arm64-generic-java.apk | 64 位 / 通用 | 新盒子、新电视、手机、平板，首选 |"
+              echo "| 黑盒子-armeabi-generic-java.apk | 32 位 / 通用 | 老盒子、老电视（Android 5.0+） |"
+              echo "| 黑盒子-arm64-hisense-java.apk | 64 位 / 海信 | 海信电视 64 位 |"
+              echo "| 黑盒子-armeabi-hisense-java.apk | 32 位 / 海信 | 海信电视 32 位 |"
+              echo "| 黑盒子-arm64-generic-python.apk | 64 位 / 通用 | 新设备，源需要 .py 时 |"
+              echo "| 黑盒子-armeabi-generic-python.apk | 32 位 / 通用 | 老设备，源需要 .py 时 |"
+              echo "| 黑盒子-arm64-hisense-python.apk | 64 位 / 海信 | 海信电视 64 位，源需要 .py 时 |"
+              echo "| 黑盒子-armeabi-hisense-python.apk | 32 位 / 海信 | 海信电视 32 位，源需要 .py 时 |"
               echo ""
               echo "不是海信电视不要装 hisense 版；黑盒子没有通用架构包，32 / 64 位必须选对，不确定架构时装白盒子 java 通用版。"
             elif [ "${{ matrix.userName }}" == "liukiss" ]; then
-              echo "白盒子手机版（liukiss，多仓手机移植版）：竖屏手机版，点播 + 直播都支持，多仓多线路。最低 ${{ matrix.minAndroid }}。包名与白盒子 TV 版相同，不能同时装，装一个会覆盖另一个。"
+              echo "白盒子手机版：竖屏手机版，点播 + 直播，多仓多线路。最低 ${{ matrix.minAndroid }}。与白盒子 TV 版包名相同，不能同时装。"
               echo ""
               echo "### 支持哪些设备 / 怎么选"
               echo ""
               echo "| 文件 | 架构 | 适用机型 |"
               echo "| --- | --- | --- |"
-              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-java.apk | 通用（32+64 位） | 不确定架构时装这个；手机、平板都能装 |"
-              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-java32.apk | 32 位 armeabi-v7a | 老手机、老平板（Android 5.0+） |"
-              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-java64.apk | 64 位 arm64-v8a | 新手机、新平板，首选 |"
-              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-python.apk | 通用（32+64 位） | 源需要 .py 爬虫时装这个，包更大 |"
-              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-python32.apk | 32 位 armeabi-v7a | 老手机、老平板，源需要 .py 时 |"
-              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-python64.apk | 64 位 arm64-v8a | 新手机、新平板，源需要 .py 时 |"
+              echo "| 白盒子手机版-java.apk | 通用（32+64 位） | 不确定架构时装这个；手机、平板都能装 |"
+              echo "| 白盒子手机版-java32.apk | 32 位 armeabi-v7a | 老手机、老平板（Android 5.0+） |"
+              echo "| 白盒子手机版-java64.apk | 64 位 arm64-v8a | 新手机、新平板，首选 |"
+              echo "| 白盒子手机版-python.apk | 通用（32+64 位） | 源需要 .py 爬虫时装这个，包更大 |"
+              echo "| 白盒子手机版-python32.apk | 32 位 armeabi-v7a | 老手机、老平板，源需要 .py 时 |"
+              echo "| 白盒子手机版-python64.apk | 64 位 arm64-v8a | 新手机、新平板，源需要 .py 时 |"
               echo ""
-              echo "这是白盒子 TV 版的竖屏手机移植版，功能和白盒子 TV 版一样，界面是竖屏触摸的；电视、盒子不要装这个，装白盒子 TV 版。"
+              echo "电视、盒子不要装这个，装白盒子 TV 版。"
             elif [ "${{ matrix.userName }}" == "kertou" ]; then
-              echo "kertou 手机版：竖屏手机版，点播 + 直播都支持，Material 3 界面、离线缓存，兼容 TVBox 通用数据源、订阅导入、Spider 扩展源。最低 ${{ matrix.minAndroid }}，只支持 64 位。包名与白盒子、黑盒子、彩盒子都不同，可以同时安装。"
+              echo "kertou 手机版：竖屏手机版，点播 + 直播，Material 3 界面、离线缓存。最低 ${{ matrix.minAndroid }}，只支持 64 位。"
               echo ""
               echo "### 支持哪些设备 / 怎么选"
               echo ""
               echo "| 文件 | 架构 | 适用机型 |"
               echo "| --- | --- | --- |"
-              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-TVBox_v*-release-*.apk | 64 位 arm64-v8a | 新手机、新平板（Android 7.0+），只有一个包 |"
+              echo "| kertou手机版.apk | 64 位 arm64-v8a | 新手机、新平板（Android 7.0+），只有一个包 |"
               echo ""
               echo "32 位手机装不了；电视、盒子不要装这个，装白盒子 TV 版或彩盒子 leanback 版。"
             elif [ "${{ matrix.userName }}" == "djbadboy-56959566-qq-com" ]; then
-              echo "黑盒子手机版（Box-Mobile，黑盒子竖屏移植版）：竖屏手机版，点播 + 直播都支持，黑盒子的黑色皮肤、聚合搜索、阿里云盘挂载、多 jar、直播 EPG 原样保留。最低 ${{ matrix.minAndroid }}。包名与黑盒子 TV 版不同，可以同时安装。"
+              echo "黑盒子手机版：黑盒子 TV 版的竖屏移植，黑色皮肤、聚合搜索、云盘、EPG 原样保留。最低 ${{ matrix.minAndroid }}。"
               echo ""
               echo "### 支持哪些设备 / 怎么选"
               echo ""
               echo "| 文件 | 架构 | 适用机型 |"
               echo "| --- | --- | --- |"
-              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-arm64-generic-java.apk | 64 位 arm64-v8a | 新手机、新平板，首选 |"
-              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-armeabi-generic-java.apk | 32 位 armeabi-v7a | 老手机、老平板（Android 5.0+） |"
+              echo "| 黑盒子手机版-arm64-generic-java.apk | 64 位 / 通用 | 新手机、新平板，首选 |"
+              echo "| 黑盒子手机版-armeabi-generic-java.apk | 32 位 / 通用 | 老手机、老平板（Android 5.0+） |"
+              echo "| 黑盒子手机版-arm64-hisense-java.apk | 64 位 / 海信 | 海信手机 64 位 |"
+              echo "| 黑盒子手机版-armeabi-hisense-java.apk | 32 位 / 海信 | 海信手机 32 位 |"
+              echo "| 黑盒子手机版-arm64-generic-python.apk | 64 位 / 通用 | 新设备，源需要 .py 时 |"
+              echo "| 黑盒子手机版-armeabi-generic-python.apk | 32 位 / 通用 | 老设备，源需要 .py 时 |"
+              echo "| 黑盒子手机版-arm64-hisense-python.apk | 64 位 / 海信 | 海信手机 64 位，源需要 .py 时 |"
+              echo "| 黑盒子手机版-armeabi-hisense-python.apk | 32 位 / 海信 | 海信手机 32 位，源需要 .py 时 |"
               echo ""
-              echo "这是黑盒子 TV 版的竖屏手机移植版，电视、盒子不要装这个，装黑盒子 TV 版；java 版跑 jar 爬虫。"
+              echo "电视、盒子不要装这个，装黑盒子 TV 版。"
             else
-              echo "彩盒子（OK 影视 / okcaptain 版，2.5.8）：OK 哥在老 FongMi 基础上接着做的版本，点播 + 直播都支持，播放器可选系统 / IJK / EXO。最低 ${{ matrix.minAndroid }}，**Android 4.x 装不了**。彩盒子包名与白盒子、黑盒子都不同，可以同时安装。"
+              echo "彩盒子（OK 影视 2.5.8）：OK 哥在老 FongMi 基础上接着做，点播 + 直播，播放器可选系统 / IJK / EXO。最低 ${{ matrix.minAndroid }}，Android 4.x 装不了。"
               echo ""
               echo "### 支持哪些设备 / 怎么选（leanback / mobile × java / python × x86 / arm64 / armeabi，共 12 个包）"
               echo ""
               echo "| 文件 | 版本 / 架构 | 适用机型 |"
               echo "| --- | --- | --- |"
-              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-leanback-java-arm64_v8a.apk | 电视版 / java / 64 位 | 新电视、新盒子，遥控器操作，首选 |"
-              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-leanback-java-armeabi_v7a.apk | 电视版 / java / 32 位 | 老电视、老盒子（Android 5.0+），遥控器操作 |"
-              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-leanback-java-x86.apk | 电视版 / java / x86 | x86 架构的电视、盒子 |"
-              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-leanback-python-arm64_v8a.apk | 电视版 / python / 64 位 | 新电视、新盒子，源需要 .py 时 |"
-              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-leanback-python-armeabi_v7a.apk | 电视版 / python / 32 位 | 老电视、老盒子，源需要 .py 时 |"
-              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-leanback-python-x86.apk | 电视版 / python / x86 | x86 架构，源需要 .py 时 |"
-              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-mobile-java-arm64_v8a.apk | 手机版 / java / 64 位 | 新手机、新平板，触摸操作 |"
-              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-mobile-java-armeabi_v7a.apk | 手机版 / java / 32 位 | 老手机、老平板（Android 5.0+），触摸操作 |"
-              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-mobile-java-x86.apk | 手机版 / java / x86 | x86 架构的手机、平板 |"
-              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-mobile-python-arm64_v8a.apk | 手机版 / python / 64 位 | 新手机、新平板，源需要 .py 时 |"
-              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-mobile-python-armeabi_v7a.apk | 手机版 / python / 32 位 | 老手机、老平板，源需要 .py 时 |"
-              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-mobile-python-x86.apk | 手机版 / python / x86 | x86 架构，源需要 .py 时 |"
+              echo "| 彩盒子-leanback-java-arm64_v8a.apk | 电视版 / java / 64 位 | 新电视、新盒子，遥控器操作，首选 |"
+              echo "| 彩盒子-leanback-java-armeabi_v7a.apk | 电视版 / java / 32 位 | 老电视、老盒子（Android 5.0+），遥控器操作 |"
+              echo "| 彩盒子-leanback-java-x86.apk | 电视版 / java / x86 | x86 架构的电视、盒子 |"
+              echo "| 彩盒子-leanback-python-arm64_v8a.apk | 电视版 / python / 64 位 | 新电视、新盒子，源需要 .py 时 |"
+              echo "| 彩盒子-leanback-python-armeabi_v7a.apk | 电视版 / python / 32 位 | 老电视、老盒子，源需要 .py 时 |"
+              echo "| 彩盒子-leanback-python-x86.apk | 电视版 / python / x86 | x86 架构，源需要 .py 时 |"
+              echo "| 彩盒子-mobile-java-arm64_v8a.apk | 手机版 / java / 64 位 | 新手机、新平板，触摸操作 |"
+              echo "| 彩盒子-mobile-java-armeabi_v7a.apk | 手机版 / java / 32 位 | 老手机、老平板（Android 5.0+），触摸操作 |"
+              echo "| 彩盒子-mobile-java-x86.apk | 手机版 / java / x86 | x86 架构的手机、平板 |"
+              echo "| 彩盒子-mobile-python-arm64_v8a.apk | 手机版 / python / 64 位 | 新手机、新平板，源需要 .py 时 |"
+              echo "| 彩盒子-mobile-python-armeabi_v7a.apk | 手机版 / python / 32 位 | 老手机、老平板，源需要 .py 时 |"
+              echo "| 彩盒子-mobile-python-x86.apk | 手机版 / python / x86 | x86 架构，源需要 .py 时 |"
               echo ""
               echo "java 版跑 jar 爬虫，默认选它；只有源明确要 .py 时才选 python 版。mobile 和 leanback 包名相同，不能同时装，装一个会覆盖另一个；电视、盒子装 leanback，手机、平板装 mobile。"
             fi
@@ -431,7 +428,7 @@ jobs:
           fi
 
   publish:
-    # 一个 Release（tag: latest）装五个壳；哪个壳更新了，就只换那个壳
+    # 一个 Release（tag: latest）装六个壳；哪个壳更新了，就只换那个壳
     # 的包和说明段，其他壳不动、不重编。没有壳更新时什么都不做。
     needs: build
     if: ${{ !inputs.donotpublish }}

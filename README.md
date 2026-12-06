@@ -42,7 +42,7 @@
 | 最低安卓 | Android 4.4+（64 位版要 Android 5.0+） | Android 5.0+，**Android 4.x 装不了** | Android 5.0+，**Android 4.x 装不了** | Android 5.0+，**Android 4.x 装不了** | Android 5.0+ | Android 7.0+，**只支持 64 位** |
 | 手机版 / 电视版 | 不分，只有一个电视界面 | 不分，只有一个电视界面 | 只有竖屏手机版 | 分 `mobile` 手机版 / `leanback` 电视版，还分 java/python、x86/arm64/armeabi | 只有竖屏手机版 | 只有竖屏手机版 |
 | 特点 | 兼容性最好，老设备首选 | 全黑现代界面，聚合搜索、阿里云盘挂载、多 jar、直播 EPG 预览 | 黑盒子 TV 版的竖屏移植：黑色皮肤、聚合搜索、云盘挂载、多 jar、直播 EPG 原样保留 | 老 FongMi 2.5.8 底子，播放器可选系统/IJK/EXO，解码兼容性好 | 白盒子 TV 版的竖屏移植，多仓多线路 | Material 3 竖屏、离线缓存，兼容 TVBox 通用数据源 |
-| 包数 | 6 个 | 8 个 | 2 个 | 12 个 | 6 个 | 1 个 |
+| 包数 | 6 个 | 8 个 | 8 个 | 12 个 | 6 个 | 1 个 |
 
 白盒子、黑盒子、黑盒子手机版、彩盒子、kertou 手机版包名各不相同，可以同时安装。白盒子手机版与白盒子 TV 版包名相同，不能同时装；彩盒子的 mobile 和 leanback 包名相同，也不能同时装，装一个会覆盖另一个。
 
@@ -50,12 +50,12 @@
 
 | 文件 | 架构 | 适用机型 |
 | --- | --- | --- |
-| `TVBox_q215613905_<时间>-java.apk` | 通用（32+64 位） | 不确定架构时装这个；老盒子、老电视、手机都能装 |
-| `TVBox_q215613905_<时间>-java32.apk` | 32 位 armeabi-v7a | 老盒子、老电视（Android 4.4+） |
-| `TVBox_q215613905_<时间>-java64.apk` | 64 位 arm64-v8a | 新盒子、新电视、手机、平板（Android 5.0+） |
-| `TVBox_q215613905_<时间>-python.apk` | 通用（32+64 位） | 源需要 `.py` 爬虫时装这个，包更大 |
-| `TVBox_q215613905_<时间>-python32.apk` | 32 位 armeabi-v7a | 老盒子、老电视，源需要 `.py` 时 |
-| `TVBox_q215613905_<时间>-python64.apk` | 64 位 arm64-v8a | 新盒子、新电视、手机，源需要 `.py` 时 |
+| `白盒子-java.apk` | 通用（32+64 位） | 不确定架构时装这个；老盒子、老电视、手机都能装 |
+| `白盒子-java32.apk` | 32 位 armeabi-v7a | 老盒子、老电视（Android 4.4+） |
+| `白盒子-java64.apk` | 64 位 arm64-v8a | 新盒子、新电视、手机、平板（Android 5.0+） |
+| `白盒子-python.apk` | 通用（32+64 位） | 源需要 `.py` 爬虫时装这个，包更大 |
+| `白盒子-python32.apk` | 32 位 armeabi-v7a | 老盒子、老电视，源需要 `.py` 时 |
+| `白盒子-python64.apk` | 64 位 arm64-v8a | 新盒子、新电视、手机，源需要 `.py` 时 |
 
 java 版跑 jar 爬虫，默认选它；只有配置明确要 `.py` 源时才选 python 版。
 
@@ -63,25 +63,31 @@ java 版跑 jar 爬虫，默认选它；只有配置明确要 `.py` 源时才选
 
 | 文件 | 架构 / 品牌 | 适用机型 |
 | --- | --- | --- |
-| `TVBox_takagen99_<时间>-arm64-generic-java.apk` | 64 位 / 通用 | 新盒子、新电视、手机、平板，首选 |
-| `TVBox_takagen99_<时间>-armeabi-generic-java.apk` | 32 位 / 通用 | 老盒子、老电视（Android 5.0+） |
-| `TVBox_takagen99_<时间>-arm64-hisense-java.apk` | 64 位 / 海信 | 海信电视 64 位 |
-| `TVBox_takagen99_<时间>-armeabi-hisense-java.apk` | 32 位 / 海信 | 海信电视 32 位 |
-| `TVBox_takagen99_<时间>-arm64-generic-python.apk` | 64 位 / 通用 | 新设备，源需要 `.py` 时 |
-| `TVBox_takagen99_<时间>-armeabi-generic-python.apk` | 32 位 / 通用 | 老设备，源需要 `.py` 时 |
-| `TVBox_takagen99_<时间>-arm64-hisense-python.apk` | 64 位 / 海信 | 海信电视 64 位，源需要 `.py` 时 |
-| `TVBox_takagen99_<时间>-armeabi-hisense-python.apk` | 32 位 / 海信 | 海信电视 32 位，源需要 `.py` 时 |
+| `黑盒子-arm64-generic-java.apk` | 64 位 / 通用 | 新盒子、新电视、手机、平板，首选 |
+| `黑盒子-armeabi-generic-java.apk` | 32 位 / 通用 | 老盒子、老电视（Android 5.0+） |
+| `黑盒子-arm64-hisense-java.apk` | 64 位 / 海信 | 海信电视 64 位 |
+| `黑盒子-armeabi-hisense-java.apk` | 32 位 / 海信 | 海信电视 32 位 |
+| `黑盒子-arm64-generic-python.apk` | 64 位 / 通用 | 新设备，源需要 `.py` 时 |
+| `黑盒子-armeabi-generic-python.apk` | 32 位 / 通用 | 老设备，源需要 `.py` 时 |
+| `黑盒子-arm64-hisense-python.apk` | 64 位 / 海信 | 海信电视 64 位，源需要 `.py` 时 |
+| `黑盒子-armeabi-hisense-python.apk` | 32 位 / 海信 | 海信电视 32 位，源需要 `.py` 时 |
 
 不是海信电视不要装 hisense 版；黑盒子没有通用架构包，32 / 64 位必须选对，不确定架构时装白盒子 java 通用版。
 
-### 黑盒子手机版 2 个包（竖屏手机版）
+### 黑盒子手机版 8 个包（竖屏手机版）
 
-黑盒子 TV 版的竖屏手机移植版：黑色皮肤、聚合搜索、阿里云盘挂载、多 jar、直播 EPG 原样保留。包名 `com.github.tvbox.osc.tk.mobile`，与黑盒子 TV 版不同，可以同时安装。只出 java 版（jar 爬虫），不出 python 版。
+黑盒子 TV 版的竖屏手机移植版：黑色皮肤、聚合搜索、阿里云盘挂载、多 jar、直播 EPG 原样保留。包名 `com.github.tvbox.osc.tk.mobile`，与黑盒子 TV 版不同，可以同时安装。
 
-| 文件 | 架构 | 适用机型 |
+| 文件 | 架构 / 品牌 | 适用机型 |
 | --- | --- | --- |
-| `TVBox_djbadboy-56959566-qq-com_<时间>-arm64-generic-java.apk` | 64 位 arm64-v8a | 新手机、新平板，首选 |
-| `TVBox_djbadboy-56959566-qq-com_<时间>-armeabi-generic-java.apk` | 32 位 armeabi-v7a | 老手机、老平板（Android 5.0+） |
+| `黑盒子手机版-arm64-generic-java.apk` | 64 位 / 通用 | 新手机、新平板，首选 |
+| `黑盒子手机版-armeabi-generic-java.apk` | 32 位 / 通用 | 老手机、老平板（Android 5.0+） |
+| `黑盒子手机版-arm64-hisense-java.apk` | 64 位 / 海信 | 海信手机 64 位 |
+| `黑盒子手机版-armeabi-hisense-java.apk` | 32 位 / 海信 | 海信手机 32 位 |
+| `黑盒子手机版-arm64-generic-python.apk` | 64 位 / 通用 | 新设备，源需要 `.py` 时 |
+| `黑盒子手机版-armeabi-generic-python.apk` | 32 位 / 通用 | 老设备，源需要 `.py` 时 |
+| `黑盒子手机版-arm64-hisense-python.apk` | 64 位 / 海信 | 海信手机 64 位，源需要 `.py` 时 |
+| `黑盒子手机版-armeabi-hisense-python.apk` | 32 位 / 海信 | 海信手机 32 位，源需要 `.py` 时 |
 
 这是黑盒子 TV 版的竖屏手机移植版，电视、盒子不要装这个，装黑盒子 TV 版。
 
@@ -89,18 +95,18 @@ java 版跑 jar 爬虫，默认选它；只有配置明确要 `.py` 源时才选
 
 | 文件 | 版本 / 架构 | 适用机型 |
 | --- | --- | --- |
-| `TVBox_okcaptain_<时间>-leanback-java-arm64_v8a.apk` | 电视版 / java / 64 位 | 新电视、新盒子，遥控器操作，首选 |
-| `TVBox_okcaptain_<时间>-leanback-java-armeabi_v7a.apk` | 电视版 / java / 32 位 | 老电视、老盒子（Android 5.0+），遥控器操作 |
-| `TVBox_okcaptain_<时间>-leanback-java-x86.apk` | 电视版 / java / x86 | x86 架构的电视、盒子 |
-| `TVBox_okcaptain_<时间>-leanback-python-arm64_v8a.apk` | 电视版 / python / 64 位 | 新电视、新盒子，源需要 `.py` 时 |
-| `TVBox_okcaptain_<时间>-leanback-python-armeabi_v7a.apk` | 电视版 / python / 32 位 | 老电视、老盒子，源需要 `.py` 时 |
-| `TVBox_okcaptain_<时间>-leanback-python-x86.apk` | 电视版 / python / x86 | x86 架构，源需要 `.py` 时 |
-| `TVBox_okcaptain_<时间>-mobile-java-arm64_v8a.apk` | 手机版 / java / 64 位 | 新手机、新平板，触摸操作 |
-| `TVBox_okcaptain_<时间>-mobile-java-armeabi_v7a.apk` | 手机版 / java / 32 位 | 老手机、老平板（Android 5.0+），触摸操作 |
-| `TVBox_okcaptain_<时间>-mobile-java-x86.apk` | 手机版 / java / x86 | x86 架构的手机、平板 |
-| `TVBox_okcaptain_<时间>-mobile-python-arm64_v8a.apk` | 手机版 / python / 64 位 | 新手机、新平板，源需要 `.py` 时 |
-| `TVBox_okcaptain_<时间>-mobile-python-armeabi_v7a.apk` | 手机版 / python / 32 位 | 老手机、老平板，源需要 `.py` 时 |
-| `TVBox_okcaptain_<时间>-mobile-python-x86.apk` | 手机版 / python / x86 | x86 架构，源需要 `.py` 时 |
+| `彩盒子-leanback-java-arm64_v8a.apk` | 电视版 / java / 64 位 | 新电视、新盒子，遥控器操作，首选 |
+| `彩盒子-leanback-java-armeabi_v7a.apk` | 电视版 / java / 32 位 | 老电视、老盒子（Android 5.0+），遥控器操作 |
+| `彩盒子-leanback-java-x86.apk` | 电视版 / java / x86 | x86 架构的电视、盒子 |
+| `彩盒子-leanback-python-arm64_v8a.apk` | 电视版 / python / 64 位 | 新电视、新盒子，源需要 `.py` 时 |
+| `彩盒子-leanback-python-armeabi_v7a.apk` | 电视版 / python / 32 位 | 老电视、老盒子，源需要 `.py` 时 |
+| `彩盒子-leanback-python-x86.apk` | 电视版 / python / x86 | x86 架构，源需要 `.py` 时 |
+| `彩盒子-mobile-java-arm64_v8a.apk` | 手机版 / java / 64 位 | 新手机、新平板，触摸操作 |
+| `彩盒子-mobile-java-armeabi_v7a.apk` | 手机版 / java / 32 位 | 老手机、老平板（Android 5.0+），触摸操作 |
+| `彩盒子-mobile-java-x86.apk` | 手机版 / java / x86 | x86 架构的手机、平板 |
+| `彩盒子-mobile-python-arm64_v8a.apk` | 手机版 / python / 64 位 | 新手机、新平板，源需要 `.py` 时 |
+| `彩盒子-mobile-python-armeabi_v7a.apk` | 手机版 / python / 32 位 | 老手机、老平板，源需要 `.py` 时 |
+| `彩盒子-mobile-python-x86.apk` | 手机版 / python / x86 | x86 架构，源需要 `.py` 时 |
 
 电视、盒子装 leanback，手机、平板装 mobile；java 版默认选它，只有源明确要 `.py` 时才选 python 版。
 
@@ -108,12 +114,12 @@ java 版跑 jar 爬虫，默认选它；只有配置明确要 `.py` 源时才选
 
 | 文件 | 架构 | 适用机型 |
 | --- | --- | --- |
-| `TVBox_liukiss_<时间>-java.apk` | 通用（32+64 位） | 不确定架构时装这个；手机、平板都能装 |
-| `TVBox_liukiss_<时间>-java32.apk` | 32 位 armeabi-v7a | 老手机、老平板（Android 5.0+） |
-| `TVBox_liukiss_<时间>-java64.apk` | 64 位 arm64-v8a | 新手机、新平板，首选 |
-| `TVBox_liukiss_<时间>-python.apk` | 通用（32+64 位） | 源需要 `.py` 爬虫时装这个，包更大 |
-| `TVBox_liukiss_<时间>-python32.apk` | 32 位 armeabi-v7a | 老手机、老平板，源需要 `.py` 时 |
-| `TVBox_liukiss_<时间>-python64.apk` | 64 位 arm64-v8a | 新手机、新平板，源需要 `.py` 时 |
+| `白盒子手机版-java.apk` | 通用（32+64 位） | 不确定架构时装这个；手机、平板都能装 |
+| `白盒子手机版-java32.apk` | 32 位 armeabi-v7a | 老手机、老平板（Android 5.0+） |
+| `白盒子手机版-java64.apk` | 64 位 arm64-v8a | 新手机、新平板，首选 |
+| `白盒子手机版-python.apk` | 通用（32+64 位） | 源需要 `.py` 爬虫时装这个，包更大 |
+| `白盒子手机版-python32.apk` | 32 位 armeabi-v7a | 老手机、老平板，源需要 `.py` 时 |
+| `白盒子手机版-python64.apk` | 64 位 arm64-v8a | 新手机、新平板，源需要 `.py` 时 |
 
 这是白盒子 TV 版的竖屏手机移植版，电视、盒子不要装这个，装白盒子 TV 版。
 
@@ -121,7 +127,7 @@ java 版跑 jar 爬虫，默认选它；只有配置明确要 `.py` 源时才选
 
 | 文件 | 架构 | 适用机型 |
 | --- | --- | --- |
-| `TVBox_kertou_<时间>-TVBox_v*-release-*.apk` | 64 位 arm64-v8a | 新手机、新平板（Android 7.0+），只有一个包 |
+| `kertou手机版.apk` | 64 位 arm64-v8a | 新手机、新平板（Android 7.0+），只有一个包 |
 
 32 位手机装不了；电视、盒子不要装这个，装白盒子 TV 版或彩盒子 leanback 版。
 

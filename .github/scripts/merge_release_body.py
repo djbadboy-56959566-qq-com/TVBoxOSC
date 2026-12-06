@@ -33,25 +33,22 @@ USER_TO_KEY = {
     "liukiss": "white-mobile",
     "kertou": "kertou",
 }
-HEADER = """# TVBox 合集 — 最新版
+HEADER = """# TVBox 合集
 
-一个 Release 里有六个壳：⬜ 白盒子、⬛ 黑盒子、黑盒子手机版、🟦 彩盒子（OK 影视）、白盒子手机版、kertou 手机版。
-只更新了哪个壳，就只换那个壳的包和说明，其他壳不动，不重编。都是空壳，自己填点播源、直播源就能用。
+6 个壳，都是空壳，自己填点播源、直播源。
 
-| 壳 | 源码 | 手机版 / 电视版 | 最低安卓 |
-| --- | --- | --- | --- |
-| ⬜ 白盒子 | q215613905/TVBoxOS | 不分手机/电视版，只有一个电视界面 | Android 4.4+ |
-| ⬛ 黑盒子 | takagen99/Box | 不分手机/电视版，只有一个电视界面 | Android 5.0+ |
-| 黑盒子手机版 | djbadboy-56959566-qq-com/Box-Mobile | 只有竖屏手机版（黑盒子竖屏移植） | Android 5.0+ |
-| 🟦 彩盒子（OK 影视） | okcaptain/TV（release 分支，OK 哥在老 FongMi 基础上接着做，2.5.8） | 分 mobile 手机版 / leanback 电视版，还分 java/python、x86/arm64/armeabi | Android 5.0+ |
-| 白盒子手机版 | liukiss/TVBoxOS-MultiwarehouseToMobile | 只有竖屏手机版 | Android 5.0+ |
-| kertou 手机版 | kertou/TVBox-mobile | 只有竖屏手机版，只 64 位 | Android 7.0+ |
+**电视 / 盒子装哪个：**
+- 新电视 Android 7+：彩盒子-leanback-java-arm64_v8a
+- Android 5~6：黑盒子-arm64/armeabi-generic-java，或白盒子-java64/java32
+- Android 4.4 老设备：白盒子-java
+- 海信电视：黑盒子-*-hisense-java
 
-白盒子、黑盒子、黑盒子手机版、彩盒子、kertou 手机版包名各不相同，可以同时安装；白盒子手机版与白盒子 TV 版包名相同，不能同时装；彩盒子的 mobile 和 leanback 包名相同，也不能同时装，装一个会覆盖另一个。
+**手机 / 平板装哪个：**
+- 新手机 Android 7+：彩盒子-mobile-java-arm64_v8a，或黑盒子手机版-arm64-generic-java
+- Android 5~6：白盒子手机版-java64/java32，或黑盒子手机版
+- Android 4.4：只能白盒子-java（电视界面）
 
-### 哪个机型装哪个
-
-电视/盒子：Android 4.4 老设备只能白盒子；Android 5~6 按 32/64 位选白盒子 java32/java64、黑盒子 armeabi/arm64-generic-java 或彩盒子 leanback-java-armeabi_v7a/arm64_v8a；Android 7+ 新电视首选彩盒子 leanback-java-arm64_v8a；海信电视用黑盒子 hisense 版。手机/平板：Android 7+ 64 位首选彩盒子 mobile-java-arm64_v8a，备选黑盒子手机版 arm64-generic-java、kertou 手机版、白盒子手机版 java64；Android 5~6 用白盒子手机版 java32/java64、黑盒子手机版或彩盒子 mobile-java-armeabi_v7a/arm64_v8a；Android 4.4 只能白盒子 TV 版通用包。java 版跑 jar 爬虫，默认装 java；只有源明确要 `.py` 时才换同架构的 python 版。
+java 默认；源要 .py 才换 python。白/黑/黑手机/彩/kertou 可同时装；白手机版与白 TV 版、彩盒子 mobile 与 leanback 各只能装一个。Source code 那两个不用下。
 """
 
 
@@ -147,13 +144,19 @@ def main():
         return 0
 
     # Upload only the updated shells' APKs, replacing same-name assets.
+    # Order follows ORDER (white -> black -> box-mobile -> ok ->
+    # white-mobile -> kertou) so the download list reads top to bottom
+    # in the same order as the intro guide.
     status, rel = gh_api(args.repo, f"releases/tags/{args.tag}")
     created = False
     if status == 404:
         run(["gh", "release", "create", args.tag, "--title", "最新合集",
              "--notes-file", args.body_out, "--repo", args.repo])
         created = True
-    for info in updated.values():
+    for key in ORDER:
+        info = updated.get(key)
+        if not info:
+            continue
         for apk in info["apks"]:
             run(["gh", "release", "upload", args.tag, str(apk),
                  "--clobber", "--repo", args.repo])
