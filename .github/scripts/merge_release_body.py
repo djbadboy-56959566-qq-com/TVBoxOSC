@@ -38,15 +38,15 @@ HEADER = """# TVBox 合集
 6 个壳，都是空壳，自己填点播源、直播源。
 
 **电视 / 盒子装哪个：**
-- 新电视 Android 7+：彩盒子-leanback-java-arm64_v8a
-- Android 5~6：黑盒子-arm64/armeabi-generic-java，或白盒子-java64/java32
-- Android 4.4 老设备：白盒子-java
-- 海信电视：黑盒子-*-hisense-java
+- 新电视 Android 7+：okcaptain-tv-pad-java-64
+- Android 5~6：takagen99-tv-pad-java-64/32，或 q215613905-tv-pad-java-64/32
+- Android 4.4 老设备：q215613905-tv-pad-java-32-64（通用包）
+- 海信电视：takagen99-tv-pad-java-64-hisense
 
 **手机 / 平板装哪个：**
-- 新手机 Android 7+：彩盒子-mobile-java-arm64_v8a，或黑盒子手机版-arm64-generic-java
-- Android 5~6：白盒子手机版-java64/java32，或黑盒子手机版
-- Android 4.4：只能白盒子-java（电视界面）
+- 新手机 Android 7+：okcaptain-Mobile-java-64，或 takagen99-Mobile-java-64
+- Android 5~6：q215613905-Mobile-java-64/32，或 takagen99-Mobile-java-64/32
+- Android 4.4：只能 q215613905-tv-pad-java-32-64（电视界面）
 
 java 默认；源要 .py 才换 python。白/黑/黑手机/彩/kertou 可同时装；白手机版与白 TV 版、彩盒子 mobile 与 leanback 各只能装一个。Source code 那两个不用下。
 """

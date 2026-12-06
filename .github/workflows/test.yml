@@ -11,6 +11,8 @@ name: Test
 # x86/arm64/armeabi 三种架构，共 12 个包；白盒子手机版、kertou 手机版
 # 都是竖屏手机版，不出电视版。
 # 六个壳一共 41 个包（白 6 + 黑 8 + 黑手机 8 + 彩 12 + 白手机 6 + kertou 1）。
+# 文件名格式：<作者>-<Mobile|tv-pad>-<java|python>-<32|64>.apk
+# （Mobile 手机版，tv-pad 电视/平板版；通用包叫 -32-64，海信多 -hisense）。
 on:
   schedule:
     - cron: 59 6 * * *
@@ -242,34 +244,78 @@ jobs:
         run: |
           rm -rf apk/
           mkdir -p apk/
-          # 文件名用人话：<壳名>-<口味>.apk，不带日期和用户名，
-          # 下载栏一眼能认出是哪个壳；名字固定，更新时 --clobber
-          # 直接覆盖旧包，不会越积越多。
-          if [ "${{ matrix.kind }}" == "kertou" ]; then
-            # kertou 只有一个包，在 app/build/outputs/apk/release/ 下，
-            # 文件名是 TVBox_v<版本>_release_<日期>.apk。
-            for file in $(find app/build/outputs/apk -name "*.apk" -print); do
-              mv "$file" "apk/kertou手机版.apk"
-            done
-          elif [ "${{ matrix.kind }}" == "ok" ]; then
-            # OK 版出包名是 leanback-java-arm64_v8a.apk 这类，
-            # 在 app/build/outputs/apk/<flavor>Release/ 下，文件名里没有 release。
-            for file in $(find app/build/outputs/apk -name "*.apk" -print); do
-              base=$(basename "$file")
-              mv "$file" "apk/彩盒子-$base"
-            done
-          else
-            for file in `find ~ -name "*release*.apk" -print`; do
-              # 出包名是 TVBox_release-<口味>.apk，口味里 java 就是 java 版。
-              base=$(basename "$file")
-              if [[ "$base" == TVBox_release-* ]]; then
-                new_base="${{ matrix.shell }}-${base#TVBox_release-}"
-              else
-                new_base="${{ matrix.shell }}.apk"
-              fi
-              mv "$file" "apk/$new_base"
-            done
-          fi
+          # 文件名按用户定的格式：<作者>-<Mobile|tv-pad>-<java|python>-<32|64>.apk
+          # （tv/pad 里的 / 不能进文件名，写成 tv-pad）。
+          # Mobile 是手机版，tv-pad 是电视/平板版；作者是壳的家族名：
+          # 白盒子手机版（liukiss）也挂 q215613905，黑盒子手机版（Box-Mobile）
+          # 也挂 takagen99。名字固定，更新时 --clobber 直接覆盖旧包。
+          # 通用包（不分 32/64）叫 -32-64，海信专用多 -hisense，x86 叫 -x86。
+          KIND="${{ matrix.kind }}" USER="${{ matrix.userName }}" python3 - <<'PYEOF'
+          import glob, os, re, sys
+
+          kind = os.environ["KIND"]
+          user = os.environ["USER"]
+          # (kind, user) -> (作者前缀, 版式)。OK 版的版式从口味里取。
+          FORM = {
+              ("tvbox", "q215613905"): ("q215613905", "tv-pad"),
+              ("tvbox", "liukiss"): ("q215613905", "Mobile"),
+              ("tvbox", "takagen99"): ("takagen99", "tv-pad"),
+              ("tvbox", "djbadboy-56959566-qq-com"): ("takagen99", "Mobile"),
+          }
+          BITS = {"arm64": "64", "armeabi": "32", "arm64_v8a": "64", "armeabi_v7a": "32", "x86": "x86"}
+
+          def rename_tvbox(base):
+              # TVBox_release-java32.apk / TVBox_release-arm64-hisense-python.apk
+              m = re.match(r"TVBox_release-(.+)\.apk$", base)
+              if not m:
+                  return None
+              flavor = m.group(1)
+              m2 = re.match(r"(java|python)(32|64)?$", flavor)
+              if m2:
+                  return f"{m2.group(1)}-{m2.group(2) or '32-64'}"
+              m3 = re.match(r"(arm64|armeabi)-(generic|hisense)-(java|python)$", flavor)
+              if m3:
+                  suf = "-hisense" if m3.group(2) == "hisense" else ""
+                  return f"{m3.group(3)}-{BITS[m3.group(1)]}{suf}"
+              return None
+
+          def rename_ok(base):
+              # leanback-java-arm64_v8a.apk / mobile-python-x86.apk
+              m = re.match(r"(leanback|mobile)-(java|python)-(arm64_v8a|armeabi_v7a|x86)\.apk$", base)
+              if not m:
+                  return None
+              form = "tv-pad" if m.group(1) == "leanback" else "Mobile"
+              return form, f"{m.group(2)}-{BITS[m.group(3)]}"
+
+          found = []
+          if kind == "kertou":
+              for f in glob.glob("app/build/outputs/apk/**/*.apk", recursive=True):
+                  found.append((f, "kertou-Mobile-java-64.apk"))
+          elif kind == "ok":
+              for f in glob.glob("app/build/outputs/apk/**/*.apk", recursive=True):
+                  r = rename_ok(os.path.basename(f))
+                  if r is None:
+                      sys.exit(f"unrecognized OK apk name: {f}")
+                  form, tail = r
+                  found.append((f, f"okcaptain-{form}-{tail}.apk"))
+          else:
+              author, form = FORM[(kind, user)]
+              for f in glob.glob("app/build/outputs/apk/**/*.apk", recursive=True):
+                  tail = rename_tvbox(os.path.basename(f))
+                  if tail is None:
+                      sys.exit(f"unrecognized tvbox apk name: {f}")
+                  found.append((f, f"{author}-{form}-{tail}.apk"))
+          if not found:
+              sys.exit(f"no APK found for kind={kind} user={user} (build produced nothing?)")
+          seen = {}
+          for src, name in found:
+              if name in seen:
+                  sys.exit(f"duplicate target name {name}: {seen[name]} and {src}")
+              seen[name] = src
+              os.rename(src, os.path.join("apk", name))
+              print(f"{os.path.basename(src)} -> {name}")
+          print(f"renamed {len(found)} apk(s)")
+          PYEOF
           mv sourceCode-${{ env.commitS }}.* apk/
       - name: Release Note
         if: ${{ env.commit }}
@@ -292,12 +338,12 @@ jobs:
               echo ""
               echo "| 文件 | 架构 | 适用机型 |"
               echo "| --- | --- | --- |"
-              echo "| 白盒子-java.apk | 通用（32+64 位） | 不确定架构时装这个；老盒子、老电视、手机都能装 |"
-              echo "| 白盒子-java32.apk | 32 位 armeabi-v7a | 老盒子、老电视（Android 4.4+） |"
-              echo "| 白盒子-java64.apk | 64 位 arm64-v8a | 新盒子、新电视、手机、平板（Android 5.0+） |"
-              echo "| 白盒子-python.apk | 通用（32+64 位） | 源需要 .py 爬虫时装这个，包更大 |"
-              echo "| 白盒子-python32.apk | 32 位 armeabi-v7a | 老盒子、老电视，源需要 .py 时 |"
-              echo "| 白盒子-python64.apk | 64 位 arm64-v8a | 新盒子、新电视、手机，源需要 .py 时 |"
+              echo "| q215613905-tv-pad-java-32-64.apk | 通用（32+64 位） | 不确定架构时装这个；老盒子、老电视、手机都能装 |"
+              echo "| q215613905-tv-pad-java-32.apk | 32 位 armeabi-v7a | 老盒子、老电视（Android 4.4+） |"
+              echo "| q215613905-tv-pad-java-64.apk | 64 位 arm64-v8a | 新盒子、新电视、手机、平板（Android 5.0+） |"
+              echo "| q215613905-tv-pad-python-32-64.apk | 通用（32+64 位） | 源需要 .py 爬虫时装这个，包更大 |"
+              echo "| q215613905-tv-pad-python-32.apk | 32 位 armeabi-v7a | 老盒子、老电视，源需要 .py 时 |"
+              echo "| q215613905-tv-pad-python-64.apk | 64 位 arm64-v8a | 新盒子、新电视、手机，源需要 .py 时 |"
               echo ""
               echo "java 版跑 jar 爬虫，默认选它；只有配置明确要 .py 源时才选 python 版。"
             elif [ "${{ matrix.userName }}" == "takagen99" ]; then
@@ -307,14 +353,14 @@ jobs:
               echo ""
               echo "| 文件 | 架构 / 品牌 | 适用机型 |"
               echo "| --- | --- | --- |"
-              echo "| 黑盒子-arm64-generic-java.apk | 64 位 / 通用 | 新盒子、新电视、手机、平板，首选 |"
-              echo "| 黑盒子-armeabi-generic-java.apk | 32 位 / 通用 | 老盒子、老电视（Android 5.0+） |"
-              echo "| 黑盒子-arm64-hisense-java.apk | 64 位 / 海信 | 海信电视 64 位 |"
-              echo "| 黑盒子-armeabi-hisense-java.apk | 32 位 / 海信 | 海信电视 32 位 |"
-              echo "| 黑盒子-arm64-generic-python.apk | 64 位 / 通用 | 新设备，源需要 .py 时 |"
-              echo "| 黑盒子-armeabi-generic-python.apk | 32 位 / 通用 | 老设备，源需要 .py 时 |"
-              echo "| 黑盒子-arm64-hisense-python.apk | 64 位 / 海信 | 海信电视 64 位，源需要 .py 时 |"
-              echo "| 黑盒子-armeabi-hisense-python.apk | 32 位 / 海信 | 海信电视 32 位，源需要 .py 时 |"
+              echo "| takagen99-tv-pad-java-64.apk | 64 位 / 通用 | 新盒子、新电视、手机、平板，首选 |"
+              echo "| takagen99-tv-pad-java-32.apk | 32 位 / 通用 | 老盒子、老电视（Android 5.0+） |"
+              echo "| takagen99-tv-pad-java-64-hisense.apk | 64 位 / 海信 | 海信电视 64 位 |"
+              echo "| takagen99-tv-pad-java-32-hisense.apk | 32 位 / 海信 | 海信电视 32 位 |"
+              echo "| takagen99-tv-pad-python-64.apk | 64 位 / 通用 | 新设备，源需要 .py 时 |"
+              echo "| takagen99-tv-pad-python-32.apk | 32 位 / 通用 | 老设备，源需要 .py 时 |"
+              echo "| takagen99-tv-pad-python-64-hisense.apk | 64 位 / 海信 | 海信电视 64 位，源需要 .py 时 |"
+              echo "| takagen99-tv-pad-python-32-hisense.apk | 32 位 / 海信 | 海信电视 32 位，源需要 .py 时 |"
               echo ""
               echo "不是海信电视不要装 hisense 版；黑盒子没有通用架构包，32 / 64 位必须选对，不确定架构时装白盒子 java 通用版。"
             elif [ "${{ matrix.userName }}" == "liukiss" ]; then
@@ -324,12 +370,12 @@ jobs:
               echo ""
               echo "| 文件 | 架构 | 适用机型 |"
               echo "| --- | --- | --- |"
-              echo "| 白盒子手机版-java.apk | 通用（32+64 位） | 不确定架构时装这个；手机、平板都能装 |"
-              echo "| 白盒子手机版-java32.apk | 32 位 armeabi-v7a | 老手机、老平板（Android 5.0+） |"
-              echo "| 白盒子手机版-java64.apk | 64 位 arm64-v8a | 新手机、新平板，首选 |"
-              echo "| 白盒子手机版-python.apk | 通用（32+64 位） | 源需要 .py 爬虫时装这个，包更大 |"
-              echo "| 白盒子手机版-python32.apk | 32 位 armeabi-v7a | 老手机、老平板，源需要 .py 时 |"
-              echo "| 白盒子手机版-python64.apk | 64 位 arm64-v8a | 新手机、新平板，源需要 .py 时 |"
+              echo "| q215613905-Mobile-java-32-64.apk | 通用（32+64 位） | 不确定架构时装这个；手机、平板都能装 |"
+              echo "| q215613905-Mobile-java-32.apk | 32 位 armeabi-v7a | 老手机、老平板（Android 5.0+） |"
+              echo "| q215613905-Mobile-java-64.apk | 64 位 arm64-v8a | 新手机、新平板，首选 |"
+              echo "| q215613905-Mobile-python-32-64.apk | 通用（32+64 位） | 源需要 .py 爬虫时装这个，包更大 |"
+              echo "| q215613905-Mobile-python-32.apk | 32 位 armeabi-v7a | 老手机、老平板，源需要 .py 时 |"
+              echo "| q215613905-Mobile-python-64.apk | 64 位 arm64-v8a | 新手机、新平板，源需要 .py 时 |"
               echo ""
               echo "电视、盒子不要装这个，装白盒子 TV 版。"
             elif [ "${{ matrix.userName }}" == "kertou" ]; then
@@ -339,7 +385,7 @@ jobs:
               echo ""
               echo "| 文件 | 架构 | 适用机型 |"
               echo "| --- | --- | --- |"
-              echo "| kertou手机版.apk | 64 位 arm64-v8a | 新手机、新平板（Android 7.0+），只有一个包 |"
+              echo "| kertou-Mobile-java-64.apk | 64 位 arm64-v8a | 新手机、新平板（Android 7.0+），只有一个包 |"
               echo ""
               echo "32 位手机装不了；电视、盒子不要装这个，装白盒子 TV 版或彩盒子 leanback 版。"
             elif [ "${{ matrix.userName }}" == "djbadboy-56959566-qq-com" ]; then
@@ -349,14 +395,14 @@ jobs:
               echo ""
               echo "| 文件 | 架构 | 适用机型 |"
               echo "| --- | --- | --- |"
-              echo "| 黑盒子手机版-arm64-generic-java.apk | 64 位 / 通用 | 新手机、新平板，首选 |"
-              echo "| 黑盒子手机版-armeabi-generic-java.apk | 32 位 / 通用 | 老手机、老平板（Android 5.0+） |"
-              echo "| 黑盒子手机版-arm64-hisense-java.apk | 64 位 / 海信 | 海信手机 64 位 |"
-              echo "| 黑盒子手机版-armeabi-hisense-java.apk | 32 位 / 海信 | 海信手机 32 位 |"
-              echo "| 黑盒子手机版-arm64-generic-python.apk | 64 位 / 通用 | 新设备，源需要 .py 时 |"
-              echo "| 黑盒子手机版-armeabi-generic-python.apk | 32 位 / 通用 | 老设备，源需要 .py 时 |"
-              echo "| 黑盒子手机版-arm64-hisense-python.apk | 64 位 / 海信 | 海信手机 64 位，源需要 .py 时 |"
-              echo "| 黑盒子手机版-armeabi-hisense-python.apk | 32 位 / 海信 | 海信手机 32 位，源需要 .py 时 |"
+              echo "| takagen99-Mobile-java-64.apk | 64 位 / 通用 | 新手机、新平板，首选 |"
+              echo "| takagen99-Mobile-java-32.apk | 32 位 / 通用 | 老手机、老平板（Android 5.0+） |"
+              echo "| takagen99-Mobile-java-64-hisense.apk | 64 位 / 海信 | 海信手机 64 位 |"
+              echo "| takagen99-Mobile-java-32-hisense.apk | 32 位 / 海信 | 海信手机 32 位 |"
+              echo "| takagen99-Mobile-python-64.apk | 64 位 / 通用 | 新设备，源需要 .py 时 |"
+              echo "| takagen99-Mobile-python-32.apk | 32 位 / 通用 | 老设备，源需要 .py 时 |"
+              echo "| takagen99-Mobile-python-64-hisense.apk | 64 位 / 海信 | 海信手机 64 位，源需要 .py 时 |"
+              echo "| takagen99-Mobile-python-32-hisense.apk | 32 位 / 海信 | 海信手机 32 位，源需要 .py 时 |"
               echo ""
               echo "电视、盒子不要装这个，装黑盒子 TV 版。"
             else
@@ -366,18 +412,18 @@ jobs:
               echo ""
               echo "| 文件 | 版本 / 架构 | 适用机型 |"
               echo "| --- | --- | --- |"
-              echo "| 彩盒子-leanback-java-arm64_v8a.apk | 电视版 / java / 64 位 | 新电视、新盒子，遥控器操作，首选 |"
-              echo "| 彩盒子-leanback-java-armeabi_v7a.apk | 电视版 / java / 32 位 | 老电视、老盒子（Android 5.0+），遥控器操作 |"
-              echo "| 彩盒子-leanback-java-x86.apk | 电视版 / java / x86 | x86 架构的电视、盒子 |"
-              echo "| 彩盒子-leanback-python-arm64_v8a.apk | 电视版 / python / 64 位 | 新电视、新盒子，源需要 .py 时 |"
-              echo "| 彩盒子-leanback-python-armeabi_v7a.apk | 电视版 / python / 32 位 | 老电视、老盒子，源需要 .py 时 |"
-              echo "| 彩盒子-leanback-python-x86.apk | 电视版 / python / x86 | x86 架构，源需要 .py 时 |"
-              echo "| 彩盒子-mobile-java-arm64_v8a.apk | 手机版 / java / 64 位 | 新手机、新平板，触摸操作 |"
-              echo "| 彩盒子-mobile-java-armeabi_v7a.apk | 手机版 / java / 32 位 | 老手机、老平板（Android 5.0+），触摸操作 |"
-              echo "| 彩盒子-mobile-java-x86.apk | 手机版 / java / x86 | x86 架构的手机、平板 |"
-              echo "| 彩盒子-mobile-python-arm64_v8a.apk | 手机版 / python / 64 位 | 新手机、新平板，源需要 .py 时 |"
-              echo "| 彩盒子-mobile-python-armeabi_v7a.apk | 手机版 / python / 32 位 | 老手机、老平板，源需要 .py 时 |"
-              echo "| 彩盒子-mobile-python-x86.apk | 手机版 / python / x86 | x86 架构，源需要 .py 时 |"
+              echo "| okcaptain-tv-pad-java-64.apk | 电视版 / java / 64 位 | 新电视、新盒子，遥控器操作，首选 |"
+              echo "| okcaptain-tv-pad-java-32.apk | 电视版 / java / 32 位 | 老电视、老盒子（Android 5.0+），遥控器操作 |"
+              echo "| okcaptain-tv-pad-java-x86.apk | 电视版 / java / x86 | x86 架构的电视、盒子 |"
+              echo "| okcaptain-tv-pad-python-64.apk | 电视版 / python / 64 位 | 新电视、新盒子，源需要 .py 时 |"
+              echo "| okcaptain-tv-pad-python-32.apk | 电视版 / python / 32 位 | 老电视、老盒子，源需要 .py 时 |"
+              echo "| okcaptain-tv-pad-python-x86.apk | 电视版 / python / x86 | x86 架构，源需要 .py 时 |"
+              echo "| okcaptain-Mobile-java-64.apk | 手机版 / java / 64 位 | 新手机、新平板，触摸操作 |"
+              echo "| okcaptain-Mobile-java-32.apk | 手机版 / java / 32 位 | 老手机、老平板（Android 5.0+），触摸操作 |"
+              echo "| okcaptain-Mobile-java-x86.apk | 手机版 / java / x86 | x86 架构的手机、平板 |"
+              echo "| okcaptain-Mobile-python-64.apk | 手机版 / python / 64 位 | 新手机、新平板，源需要 .py 时 |"
+              echo "| okcaptain-Mobile-python-32.apk | 手机版 / python / 32 位 | 老手机、老平板，源需要 .py 时 |"
+              echo "| okcaptain-Mobile-python-x86.apk | 手机版 / python / x86 | x86 架构，源需要 .py 时 |"
               echo ""
               echo "java 版跑 jar 爬虫，默认选它；只有源明确要 .py 时才选 python 版。mobile 和 leanback 包名相同，不能同时装，装一个会覆盖另一个；电视、盒子装 leanback，手机、平板装 mobile。"
             fi
