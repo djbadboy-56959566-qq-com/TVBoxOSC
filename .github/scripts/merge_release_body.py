@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Merge per-shell release notes into one evergreen `latest` release.
 
-One Release (tag `latest`) holds all five shells: white / black / OK / white-mobile / kertou.
+One Release (tag `latest`) holds all six shells: white / black / box-mobile / OK / white-mobile / kertou.
 Only a shell whose upstream moved is rebuilt; this script only replaces
 that shell's section (between <!-- BEGIN <key> --> markers) and only
 re-uploads that shell's APKs (--clobber). Other shells' sections and
@@ -24,32 +24,34 @@ import subprocess
 import sys
 from pathlib import Path
 
-ORDER = ["white", "black", "ok", "white-mobile", "kertou"]
+ORDER = ["white", "black", "box-mobile", "ok", "white-mobile", "kertou"]
 USER_TO_KEY = {
     "q215613905": "white",
     "takagen99": "black",
+    "djbadboy-56959566-qq-com": "box-mobile",
     "okcaptain": "ok",
     "liukiss": "white-mobile",
     "kertou": "kertou",
 }
 HEADER = """# TVBox 合集 — 最新版
 
-一个 Release 里有五个壳：⬜ 白盒子、⬛ 黑盒子、🟦 彩盒子（OK 影视）、白盒子手机版、kertou 手机版。
+一个 Release 里有六个壳：⬜ 白盒子、⬛ 黑盒子、黑盒子手机版、🟦 彩盒子（OK 影视）、白盒子手机版、kertou 手机版。
 只更新了哪个壳，就只换那个壳的包和说明，其他壳不动，不重编。都是空壳，自己填点播源、直播源就能用。
 
 | 壳 | 源码 | 手机版 / 电视版 | 最低安卓 |
 | --- | --- | --- | --- |
 | ⬜ 白盒子 | q215613905/TVBoxOS | 不分手机/电视版，只有一个电视界面 | Android 4.4+ |
 | ⬛ 黑盒子 | takagen99/Box | 不分手机/电视版，只有一个电视界面 | Android 5.0+ |
+| 黑盒子手机版 | djbadboy-56959566-qq-com/Box-Mobile | 只有竖屏手机版（黑盒子竖屏移植） | Android 5.0+ |
 | 🟦 彩盒子（OK 影视） | okcaptain/TV（release 分支，OK 哥在老 FongMi 基础上接着做，2.5.8） | 分 mobile 手机版 / leanback 电视版，还分 java/python、x86/arm64/armeabi | Android 5.0+ |
 | 白盒子手机版 | liukiss/TVBoxOS-MultiwarehouseToMobile | 只有竖屏手机版 | Android 5.0+ |
 | kertou 手机版 | kertou/TVBox-mobile | 只有竖屏手机版，只 64 位 | Android 7.0+ |
 
-白盒子、黑盒子、彩盒子、kertou 手机版包名各不相同，可以同时安装；白盒子手机版与白盒子 TV 版包名相同，不能同时装；彩盒子的 mobile 和 leanback 包名相同，也不能同时装，装一个会覆盖另一个。
+白盒子、黑盒子、黑盒子手机版、彩盒子、kertou 手机版包名各不相同，可以同时安装；白盒子手机版与白盒子 TV 版包名相同，不能同时装；彩盒子的 mobile 和 leanback 包名相同，也不能同时装，装一个会覆盖另一个。
 
 ### 哪个机型装哪个
 
-电视/盒子：Android 4.4 老设备只能白盒子；Android 5~6 按 32/64 位选白盒子 java32/java64、黑盒子 armeabi/arm64-generic-java 或彩盒子 leanback-java-armeabi_v7a/arm64_v8a；Android 7+ 新电视首选彩盒子 leanback-java-arm64_v8a；海信电视用黑盒子 hisense 版。手机/平板：Android 7+ 64 位首选彩盒子 mobile-java-arm64_v8a，备选 kertou 手机版、白盒子手机版 java64；Android 5~6 用白盒子手机版 java32/java64 或彩盒子 mobile-java-armeabi_v7a/arm64_v8a；Android 4.4 只能白盒子 TV 版通用包。java 版跑 jar 爬虫，默认装 java；只有源明确要 `.py` 时才换同架构的 python 版。
+电视/盒子：Android 4.4 老设备只能白盒子；Android 5~6 按 32/64 位选白盒子 java32/java64、黑盒子 armeabi/arm64-generic-java 或彩盒子 leanback-java-armeabi_v7a/arm64_v8a；Android 7+ 新电视首选彩盒子 leanback-java-arm64_v8a；海信电视用黑盒子 hisense 版。手机/平板：Android 7+ 64 位首选彩盒子 mobile-java-arm64_v8a，备选黑盒子手机版 arm64-generic-java、kertou 手机版、白盒子手机版 java64；Android 5~6 用白盒子手机版 java32/java64、黑盒子手机版或彩盒子 mobile-java-armeabi_v7a/arm64_v8a；Android 4.4 只能白盒子 TV 版通用包。java 版跑 jar 爬虫，默认装 java；只有源明确要 `.py` 时才换同架构的 python 版。
 """
 
 

@@ -1,15 +1,16 @@
 name: Test
 
-# 监控五个上游，每天 14:59（北京时间）检查一次；哪个上游有新提交，
+# 监控六个上游，每天 14:59（北京时间）检查一次；哪个上游有新提交，
 # 就只重编、只换那个壳，其他壳不动、不重编。
 # 发布：所有壳共用一个 Release（tag: latest），说明里分白盒子 / 黑盒子 /
-# 彩盒子 / 白盒子手机版 / kertou 手机版五段，只替换更新了的那一段。
-# 白盒子、黑盒子不分手机版/电视版，只有一个电视界面；彩盒子是
-# okcaptain/TV 的 release 分支（OK 哥在老 FongMi 基础上接着做的版本，
-# 2.5.8），分 mobile（手机触摸）/ leanback（电视遥控）两个版，还分
-# java/python 两种爬虫版和 x86/arm64/armeabi 三种架构，共 12 个包；
-# 白盒子手机版、kertou 手机版都是竖屏手机版，不出电视版。
-# 五个壳一共 33 个包（白 6 + 黑 8 + 彩 12 + 白手机 6 + kertou 1）。
+# 黑盒子手机版 / 彩盒子 / 白盒子手机版 / kertou 手机版六段，只替换更新了的那一段。
+# 白盒子、黑盒子不分手机版/电视版，只有一个电视界面；黑盒子手机版是
+# 黑盒子的竖屏移植版；彩盒子是 okcaptain/TV 的 release 分支（OK 哥在
+# 老 FongMi 基础上接着做的版本，2.5.8），分 mobile（手机触摸）/
+# leanback（电视遥控）两个版，还分 java/python 两种爬虫版和
+# x86/arm64/armeabi 三种架构，共 12 个包；白盒子手机版、kertou 手机版
+# 都是竖屏手机版，不出电视版。
+# 六个壳一共 35 个包（白 6 + 黑 8 + 黑手机 2 + 彩 12 + 白手机 6 + kertou 1）。
 on:
   schedule:
     - cron: 59 6 * * *
@@ -49,6 +50,14 @@ jobs:
             java_ver: 17
             shell: 黑盒子
             pkg: com.github.tvbox.osc.tk
+            minAndroid: Android 5.0+
+          - userName: djbadboy-56959566-qq-com
+            repoName: Box-Mobile
+            branchName: main
+            kind: tvbox
+            java_ver: 17
+            shell: 黑盒子手机版
+            pkg: com.github.tvbox.osc.tk.mobile
             minAndroid: Android 5.0+
           - userName: okcaptain
             repoName: TV
@@ -149,6 +158,39 @@ jobs:
           # 能编过，这里统一锁成 2.0.2（已锁的不受影响）。
           sed -i 's/install "pyquery"/install "pyquery==2.0.2"/' pyramid/build.gradle
 
+      - name: Patch SubtitleDialog for OK
+        if: ${{ env.commit && matrix.kind == 'ok' }}
+        working-directory: TVBoxOSC
+        run: |
+          # OK 版（okcaptain/TV 2.5.8）的 SubtitleDialog 用了 SubtitleView 的
+          # 6 个私有方法 add/subBottomPadding、add/subTextSize、getBottomPadding、
+          # getTextSize，公开的 media3-ui 任何版本（1.3.1~1.12.0）都没有这几个
+          # 方法，只有 FongMi 私有的 media3 才有；改成用 1.3.1 已有的公开方法，
+          # 数值走 Setting 存取（启动时本来就是从 Setting 读出来再 set 上去的，
+          # 行为不变：点一下调一格并保存，下次启动沿用）。
+          python3 - <<'PYEOF'
+          import sys
+          p = "app/src/main/java/com/fongmi/android/tv/ui/dialog/SubtitleDialog.java"
+          t = open(p, encoding="utf-8").read()
+          reps = [
+              ("        subtitleView.addBottomPadding(0.005f);\n        Setting.putSubtitleBottomPadding(subtitleView.getBottomPadding());",
+               "        float value = Setting.getSubtitleBottomPadding() + 0.005f;\n        subtitleView.setBottomPaddingFraction(value);\n        Setting.putSubtitleBottomPadding(value);"),
+              ("        subtitleView.subBottomPadding(0.005f);\n        Setting.putSubtitleBottomPadding(subtitleView.getBottomPadding());",
+               "        float value = Setting.getSubtitleBottomPadding() - 0.005f;\n        subtitleView.setBottomPaddingFraction(value);\n        Setting.putSubtitleBottomPadding(value);"),
+              ("        subtitleView.addTextSize(0.002f);\n        Setting.putSubtitleTextSize(subtitleView.getTextSize());",
+               "        float value = Setting.getSubtitleTextSize() + 0.002f;\n        subtitleView.setFractionalTextSize(value);\n        Setting.putSubtitleTextSize(value);"),
+              ("        subtitleView.subTextSize(0.002f);\n        Setting.putSubtitleTextSize(subtitleView.getTextSize());",
+               "        float value = Setting.getSubtitleTextSize() - 0.002f;\n        subtitleView.setFractionalTextSize(value);\n        Setting.putSubtitleTextSize(value);"),
+          ]
+          for old, new in reps:
+              n = t.count(old)
+              if n != 1:
+                  print(f"PATCH FAILED: expected 1 occurrence, found {n}: {old[:60]!r}")
+                  sys.exit(1)
+              t = t.replace(old, new)
+          open(p, "w", encoding="utf-8").write(t)
+          print("SubtitleDialog patched OK (4 replacements)")
+          PYEOF
       - name: Setup Python local.properties
         if: ${{ env.commit && (matrix.kind == 'tvbox' || matrix.kind == 'ok') }}
         working-directory: TVBoxOSC
@@ -309,6 +351,17 @@ jobs:
               echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-TVBox_v*-release-*.apk | 64 位 arm64-v8a | 新手机、新平板（Android 7.0+），只有一个包 |"
               echo ""
               echo "32 位手机装不了；电视、盒子不要装这个，装白盒子 TV 版或彩盒子 leanback 版。"
+            elif [ "${{ matrix.userName }}" == "djbadboy-56959566-qq-com" ]; then
+              echo "黑盒子手机版（Box-Mobile，黑盒子竖屏移植版）：竖屏手机版，点播 + 直播都支持，黑盒子的黑色皮肤、聚合搜索、阿里云盘挂载、多 jar、直播 EPG 原样保留。最低 ${{ matrix.minAndroid }}。包名与黑盒子 TV 版不同，可以同时安装。"
+              echo ""
+              echo "### 支持哪些设备 / 怎么选"
+              echo ""
+              echo "| 文件 | 架构 | 适用机型 |"
+              echo "| --- | --- | --- |"
+              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-arm64-generic-java.apk | 64 位 arm64-v8a | 新手机、新平板，首选 |"
+              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-armeabi-generic-java.apk | 32 位 armeabi-v7a | 老手机、老平板（Android 5.0+） |"
+              echo ""
+              echo "这是黑盒子 TV 版的竖屏手机移植版，电视、盒子不要装这个，装黑盒子 TV 版；java 版跑 jar 爬虫。"
             else
               echo "彩盒子（OK 影视 / okcaptain 版，2.5.8）：OK 哥在老 FongMi 基础上接着做的版本，点播 + 直播都支持，播放器可选系统 / IJK / EXO。最低 ${{ matrix.minAndroid }}，**Android 4.x 装不了**。彩盒子包名与白盒子、黑盒子都不同，可以同时安装。"
               echo ""
