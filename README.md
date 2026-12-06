@@ -5,11 +5,11 @@
 [![Download](https://img.shields.io/github/v/release/djbadboy-56959566-qq-com/TVBoxOSC?color=orange&logoColor=orange&label=Download&logo=DocuSign)](https://github.com/djbadboy-56959566-qq-com/TVBoxOSC/releases/tag/latest)
 [![Total](https://shields.io/github/downloads/djbadboy-56959566-qq-com/TVBoxOSC/total?logo=Bookmeter&label=Counts&logoColor=yellow&color=yellow)](https://github.com/djbadboy-56959566-qq-com/TVBoxOSC/releases)
 
-本仓每天 14:59（北京时间）自动检查三个上游源码，哪个有新提交就只重编、只换那个壳，其他壳不动、不重编。三个壳都发布在同一个 Release（tag: `latest`，[最新合集](https://github.com/djbadboy-56959566-qq-com/TVBoxOSC/releases/tag/latest)）里，说明分白盒子 / 黑盒子 / 彩盒子三段，每段都写了本次更新了什么功能 / 修复了什么、支持哪些设备、该机型装哪个包。
+本仓每天 14:59（北京时间）自动检查三个上游源码，哪个有新提交就只重编、只换那个壳，其他壳不动、不重编。三个壳都发布在同一个 Release（tag: `latest`，[最新合集](https://github.com/djbadboy-56959566-qq-com/TVBoxOSC/releases/tag/latest)）里，说明分白盒子 / 黑盒子 / OK 影视三段，每段都写了本次更新了什么功能 / 修复了什么、支持哪些设备、该机型装哪个包。
 
-## 白盒子 / 黑盒子 / 彩盒子怎么选
+## 白盒子 / 黑盒子 / OK 影视怎么选
 
-|  | ⬜ 白盒子 | ⬛ 黑盒子 | 🟦 彩盒子 |
+|  | ⬜ 白盒子 | ⬛ 黑盒子 | OK 影视 |
 | --- | --- | --- | --- |
 | 源码 | [q215613905/TVBoxOS](https://github.com/q215613905/TVBoxOS)（Q 版） | [takagen99/Box](https://github.com/takagen99/Box)（T 版 / taka 版） | [FongMi/TV](https://github.com/FongMi/TV)（fongmi 分支，OK 影视） |
 | 包名 | `com.github.tvbox.osc.jun` | `com.github.tvbox.osc.tk`（海信版 `com.github.hisense.osc.tk`） | `com.fongmi.android.tv` |
@@ -19,7 +19,7 @@
 | 特点 | 兼容性最好，老设备首选 | 全黑现代界面，聚合搜索、阿里云盘挂载、多 jar、直播 EPG 预览 | 深度定制、遥控器友好，解码兼容性好 |
 | 包数 | 6 个 | 8 个 | 4 个 |
 
-白盒子、黑盒子、彩盒子包名各不相同，可以同时安装。彩盒子的 mobile 和 leanback 包名相同，不能同时装，装一个会覆盖另一个。
+白盒子、黑盒子、OK 影视包名各不相同，可以同时安装。OK 影视的 mobile 和 leanback 包名相同，不能同时装，装一个会覆盖另一个。
 
 ### 白盒子 6 个包
 
@@ -49,7 +49,7 @@ java 版跑 jar 爬虫，默认选它；只有配置明确要 `.py` 源时才选
 
 不是海信电视不要装 hisense 版；黑盒子没有通用架构包，32 / 64 位必须选对，不确定架构时装白盒子 java 通用版。
 
-### 彩盒子 4 个包（只保留 mobile、leanback 两个版）
+### OK 影视 4 个包（只保留 mobile、leanback 两个版）
 
 | 文件 | 版本 / 架构 | 适用机型 |
 | --- | --- | --- |

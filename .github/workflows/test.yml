@@ -3,8 +3,8 @@ name: Test
 # 监控三个上游，每天 14:59（北京时间）检查一次；哪个上游有新提交，
 # 就只重编、只换那个壳，其他壳不动、不重编。
 # 发布：所有壳共用一个 Release（tag: latest），说明里分白盒子 / 黑盒子 /
-# 彩盒子三段，只替换更新了的那一段。白盒子、黑盒子不分手机版/电视版，
-# 只有彩盒子分 mobile（手机触摸）/ leanback（电视遥控）两个版。
+# OK 影视三段，只替换更新了的那一段。白盒子、黑盒子不分手机版/电视版，
+# 只有 OK 影视分 mobile（手机触摸）/ leanback（电视遥控）两个版。
 on:
   schedule:
     - cron: 59 6 * * *
@@ -50,7 +50,7 @@ jobs:
             branchName: fongmi
             kind: fongmi
             java_ver: 21
-            shell: 彩盒子
+            shell: OK 影视
             pkg: com.fongmi.android.tv
             minAndroid: Android 7.0+
     steps:
@@ -207,10 +207,10 @@ jobs:
             echo "Commit：${{ env.commit }}"
             echo "包名：\`${{ matrix.pkg }}\`"
             echo ""
-            echo "手机版 / 电视版：只有彩盒子分 mobile（手机触摸）和 leanback（电视遥控）两个版；白盒子、黑盒子不分手机/电视版，只有一个电视界面（遥控器为主），手机也能装。"
+            echo "手机版 / 电视版：只有 OK 影视分 mobile（手机触摸）和 leanback（电视遥控）两个版；白盒子、黑盒子不分手机/电视版，只有一个电视界面（遥控器为主），手机也能装。"
             echo ""
             if [ "${{ matrix.userName }}" == "q215613905" ]; then
-              echo "白盒子（Q 版）：点播 + 直播都支持，兼容性最好，老设备首选。最低 ${{ matrix.minAndroid }}；64 位版（java64 / python64）要 Android 5.0+。白盒子包名与黑盒子、彩盒子都不同，可以同时安装。"
+              echo "白盒子（Q 版）：点播 + 直播都支持，兼容性最好，老设备首选。最低 ${{ matrix.minAndroid }}；64 位版（java64 / python64）要 Android 5.0+。白盒子包名与黑盒子、OK 影视都不同，可以同时安装。"
               echo ""
               echo "### 支持哪些设备 / 怎么选"
               echo ""
@@ -225,7 +225,7 @@ jobs:
               echo ""
               echo "java 版跑 jar 爬虫，默认选它；只有配置明确要 .py 源时才选 python 版。"
             elif [ "${{ matrix.userName }}" == "takagen99" ]; then
-              echo "黑盒子（T 版 / taka 版）：点播 + 直播都支持，全黑现代界面，聚合搜索、阿里云盘挂载、多 jar、直播 EPG 预览。最低 ${{ matrix.minAndroid }}，**Android 4.x 装不了**。黑盒子包名与白盒子、彩盒子都不同，可以同时安装。"
+              echo "黑盒子（T 版 / taka 版）：点播 + 直播都支持，全黑现代界面，聚合搜索、阿里云盘挂载、多 jar、直播 EPG 预览。最低 ${{ matrix.minAndroid }}，**Android 4.x 装不了**。黑盒子包名与白盒子、OK 影视都不同，可以同时安装。"
               echo ""
               echo "### 支持哪些设备 / 怎么选"
               echo ""
@@ -242,7 +242,7 @@ jobs:
               echo ""
               echo "不是海信电视不要装 hisense 版；黑盒子没有通用架构包，32 / 64 位必须选对，不确定架构时装白盒子 java 通用版。"
             else
-              echo "彩盒子（OK 影视 / FongMi）：点播 + 直播都支持，深度定制、遥控器友好，解码兼容性好。最低 ${{ matrix.minAndroid }}，**Android 6 及以下装不了**。彩盒子包名与白盒子、黑盒子都不同，可以同时安装。"
+              echo "OK 影视（FongMi）：点播 + 直播都支持，深度定制、遥控器友好，解码兼容性好。最低 ${{ matrix.minAndroid }}，**Android 6 及以下装不了**。OK 影视包名与白盒子、黑盒子都不同，可以同时安装。"
               echo ""
               echo "### 支持哪些设备 / 怎么选（只保留 mobile、leanback 两个版）"
               echo ""

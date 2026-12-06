@@ -32,16 +32,16 @@ USER_TO_KEY = {
 }
 HEADER = """# TVBox 合集 — 最新版
 
-一个 Release 里有三个壳：⬜ 白盒子、⬛ 黑盒子、🟦 彩盒子（OK 影视）。
+一个 Release 里有三个壳：⬜ 白盒子、⬛ 黑盒子、OK 影视（OK 影视）。
 只更新了哪个壳，就只换那个壳的包和说明，其他壳不动，不重编。
 
 | 壳 | 源码 | 手机版 / 电视版 | 最低安卓 |
 | --- | --- | --- | --- |
 | ⬜ 白盒子 | q215613905/TVBoxOS | 不分手机/电视版，只有一个电视界面 | Android 4.4+ |
 | ⬛ 黑盒子 | takagen99/Box | 不分手机/电视版，只有一个电视界面 | Android 5.0+ |
-| 🟦 彩盒子 | FongMi/TV（fongmi 分支） | 分 mobile 手机版 / leanback 电视版，两个版 | Android 7.0+ |
+| OK 影视 | FongMi/TV（fongmi 分支） | 分 mobile 手机版 / leanback 电视版，两个版 | Android 7.0+ |
 
-白盒子、黑盒子、彩盒子包名各不相同，可以同时安装；彩盒子的 mobile 和 leanback 包名相同，不能同时装，装一个会覆盖另一个。
+白盒子、黑盒子、OK 影视包名各不相同，可以同时安装；OK 影视的 mobile 和 leanback 包名相同，不能同时装，装一个会覆盖另一个。
 """
 
 
