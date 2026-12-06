@@ -89,6 +89,9 @@ def main():
         text = log.read_text(encoding="utf-8")
         m = re.search(r"Commit：\s*([0-9a-f]{40})", text)
         commit = m.group(1) if m else ""
+        # Commit 行只给 README 更新用，发布页上不显示。
+        text = re.sub(r"^Commit：\s*[0-9a-f]{40}\n?", "", text,
+                      flags=re.M)
         apks = sorted(log.parent.glob("*.apk"))
         updated[key] = {"log": log, "text": text.strip(),
                         "commit": commit, "apks": apks}
