@@ -1,5 +1,10 @@
 name: Test
 
+# 监控三个上游，每天 14:59（北京时间）检查一次；哪个上游有新提交，
+# 就只重编、只换那个壳，其他壳不动、不重编。
+# 发布：所有壳共用一个 Release（tag: latest），说明里分白盒子 / 黑盒子 /
+# 彩盒子三段，只替换更新了的那一段。白盒子、黑盒子不分手机版/电视版，
+# 只有彩盒子分 mobile（手机触摸）/ leanback（电视遥控）两个版。
 on:
   schedule:
     - cron: 59 6 * * *
@@ -14,6 +19,9 @@ on:
         required: false
         type: boolean
 
+permissions:
+  contents: write
+
 jobs:
   build:
     needs: telegram-bot-api
@@ -25,10 +33,26 @@ jobs:
           - userName: q215613905
             repoName: TVBoxOS
             branchName: main
+            kind: tvbox
+            shell: 白盒子
+            pkg: com.github.tvbox.osc.jun
+            minAndroid: Android 4.4+
           - userName: takagen99
             repoName: Box
             branchName: main
+            kind: tvbox
             java_ver: 17
+            shell: 黑盒子
+            pkg: com.github.tvbox.osc.tk
+            minAndroid: Android 5.0+
+          - userName: FongMi
+            repoName: TV
+            branchName: fongmi
+            kind: fongmi
+            java_ver: 21
+            shell: 彩盒子
+            pkg: com.fongmi.android.tv
+            minAndroid: Android 7.0+
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -55,7 +79,7 @@ jobs:
           git checkout ${{ env.commit }}
           echo "tag=$(git log --date=format:'%Y%m%d-%H%M' --pretty=format:%cd ${{ env.commitS }} -1)" >> $GITHUB_ENV
       - name: Extra Modify
-        if: ${{ env.commit }}
+        if: ${{ env.commit && matrix.kind == 'tvbox' }}
         working-directory: TVBoxOSC
         run: |
           echo '修改VersionName'
@@ -82,21 +106,19 @@ jobs:
           tar -cJf sourceCode-${{ env.commitS }}.tar.xz --exclude=.git --exclude=.github *
       
       - name: Setup Python
-        #if: ${{ matrix.userName == 'q215613905' && env.commit }}
-        if: ${{ env.commit }}
+        if: ${{ env.commit && matrix.kind == 'tvbox' }}
         uses: actions/setup-python@v7
         with:
           python-version: '3.8'
 
       - name: Install Python dependencies
-        #if: ${{ matrix.userName == 'q215613905' && env.commit }}
-        if: ${{ env.commit }}
+        if: ${{ env.commit && matrix.kind == 'tvbox' }}
         run: |
           python -m pip install --upgrade pip
           pip install lxml ujson pyquery requests jsonpath cachetools pycryptodome beautifulsoup4
 
       - name: Modify pyramid——build.gradle
-        if: ${{ env.commit }}
+        if: ${{ env.commit && matrix.kind == 'tvbox' }}
         working-directory: TVBoxOSC
         run: |
           # 替换Windows路径为系统Python路径
@@ -104,13 +126,12 @@ jobs:
           sed -i '/buildPython.*python.exe/d' pyramid/build.gradle
 
       - name: Setup Python local.properties
-        #if: ${{ matrix.userName == 'q215613905' && env.commit }}
-        if: ${{ env.commit }}
+        if: ${{ env.commit && matrix.kind == 'tvbox' }}
         working-directory: TVBoxOSC
         run: echo "" > local.properties 
           
       - name: Release Apk Sign
-        if: ${{ env.commit }}
+        if: ${{ env.commit && matrix.kind == 'tvbox' }}
         working-directory: TVBoxOSC
         run: |
           signingConfigs='ICAgIHNpZ25pbmdDb25maWdzIHtcCiAgICAgICAgaWYgKHByb2plY3QuaGFzUHJvcGVydHkoIlJFTEVBU0VfU1RPUkVfRklMRSIpKSB7XAogICAgICAgICAgICBteUNvbmZpZyB7XAogICAgICAgICAgICAgICAgc3RvcmVGaWxlIGZpbGUoUkVMRUFTRV9TVE9SRV9GSUxFKVwKICAgICAgICAgICAgICAgIHN0b3JlUGFzc3dvcmQgUkVMRUFTRV9TVE9SRV9QQVNTV09SRFwKICAgICAgICAgICAgICAgIGtleUFsaWFzIFJFTEVBU0VfS0VZX0FMSUFTXAogICAgICAgICAgICAgICAga2V5UGFzc3dvcmQgUkVMRUFTRV9LRVlfUEFTU1dPUkRcCiAgICAgICAgICAgICAgICB2MVNpZ25pbmdFbmFibGVkIHRydWVcCiAgICAgICAgICAgICAgICB2MlNpZ25pbmdFbmFibGVkIHRydWVcCiAgICAgICAgICAgICAgICBlbmFibGVWM1NpZ25pbmcgPSB0cnVlXAogICAgICAgICAgICAgICAgZW5hYmxlVjRTaWduaW5nID0gdHJ1ZVwKICAgICAgICAgICAgfVwKICAgICAgICB9XAogICAgfVwKXA=='
@@ -123,6 +144,14 @@ jobs:
           sed -i '$a\RELEASE_KEY_ALIAS=TVBoxOSC'            ./gradle.properties
           sed -i '$a\RELEASE_STORE_PASSWORD=TVBoxOSC'       ./gradle.properties
           sed -i '$a\RELEASE_KEY_PASSWORD=TVBoxOSC'         ./gradle.properties
+      - name: Release Apk Sign (FongMi)
+        if: ${{ env.commit && matrix.kind == 'fongmi' }}
+        working-directory: TVBoxOSC
+        run: |
+          # FongMi 的签名配置在 app/build.gradle 里读 local.properties，
+          # 不用 TVBoxOSC 那套注入方式；只写 local.properties 即可。
+          cp -f ${{ github.workspace }}/.github/workflows/TVBoxOSC.jks app/TVBoxOSC.jks
+          printf 'storeFile=./TVBoxOSC.jks\nkeyAlias=TVBoxOSC\nkeyPassword=TVBoxOSC\nstorePassword=TVBoxOSC\n' > local.properties
       - uses: actions/setup-java@v6
         if: ${{ matrix.java_ver }}
         with:
@@ -142,18 +171,27 @@ jobs:
         run: |
           rm -rf apk/
           mkdir -p apk/
-          for file in `find ~ -name "*release*.apk" -print`; do
-            # 获取文件的基本名称
-            base=$(basename "$file")
-            # 如果文件是 TVBox_ 开头
-            if [[ "$base" == TVBox_* ]]; then
-              new_base=$(echo "$base" | sed "s/release/${{ matrix.userName }}_${{ env.tag }}/")
-            else
-              new_base="TVBox_${{ matrix.userName }}_${{ env.tag }}.apk"
-            fi
-            # 移动并重命名文件
-            mv "$file" "apk/$new_base"
-          done
+          if [ "${{ matrix.kind }}" == "fongmi" ]; then
+            # FongMi 出包名是 leanback-arm64_v8a.apk / mobile-armeabi_v7a.apk，
+            # 在 app/build/outputs/apk/<flavor>Release/ 下，文件名里没有 release。
+            for file in $(find app/build/outputs/apk -name "*.apk" -print); do
+              base=$(basename "$file")
+              mv "$file" "apk/TVBox_${{ matrix.userName }}_${{ env.tag }}-$base"
+            done
+          else
+            for file in `find ~ -name "*release*.apk" -print`; do
+              # 获取文件的基本名称
+              base=$(basename "$file")
+              # 如果文件是 TVBox_ 开头
+              if [[ "$base" == TVBox_* ]]; then
+                new_base=$(echo "$base" | sed "s/release/${{ matrix.userName }}_${{ env.tag }}/")
+              else
+                new_base="TVBox_${{ matrix.userName }}_${{ env.tag }}.apk"
+              fi
+              # 移动并重命名文件
+              mv "$file" "apk/$new_base"
+            done
+          fi
           mv sourceCode-${{ env.commitS }}.* apk/
       - name: Release Note
         if: ${{ env.commit }}
@@ -161,13 +199,79 @@ jobs:
         run: |
           lastCommit=$(grep "${{ matrix.userName }}\/${{ matrix.repoName }}" ${{ github.workspace }}/README.md |grep -o '[a-z0-9]\{40\}')
           export LESSCHARSET=utf-8
-          echo -e "Credit: [${{ matrix.userName }}](${{ env.upStream }})\nCommit: ${{ env.commit }}\nChangelog:\n\`\`\`" > apk/${{ matrix.userName }}-Release.log
+          LOG="apk/${{ matrix.userName }}-Release.log"
+          {
+            echo "## ${{ matrix.shell }} — ${{ env.tag }}"
+            echo ""
+            echo "源码：[${{ matrix.userName }}/${{ matrix.repoName }}](${{ env.upStream }})"
+            echo "Commit：${{ env.commit }}"
+            echo "包名：\`${{ matrix.pkg }}\`"
+            echo ""
+            echo "手机版 / 电视版：只有彩盒子分 mobile（手机触摸）和 leanback（电视遥控）两个版；白盒子、黑盒子不分手机/电视版，只有一个电视界面（遥控器为主），手机也能装。"
+            echo ""
+            if [ "${{ matrix.userName }}" == "q215613905" ]; then
+              echo "白盒子（Q 版）：点播 + 直播都支持，兼容性最好，老设备首选。最低 ${{ matrix.minAndroid }}；64 位版（java64 / python64）要 Android 5.0+。白盒子包名与黑盒子、彩盒子都不同，可以同时安装。"
+              echo ""
+              echo "### 支持哪些设备 / 怎么选"
+              echo ""
+              echo "| 文件 | 架构 | 适用机型 |"
+              echo "| --- | --- | --- |"
+              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-java.apk | 通用（32+64 位） | 不确定架构时装这个；老盒子、老电视、手机都能装 |"
+              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-java32.apk | 32 位 armeabi-v7a | 老盒子、老电视（Android 4.4+） |"
+              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-java64.apk | 64 位 arm64-v8a | 新盒子、新电视、手机、平板（Android 5.0+） |"
+              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-python.apk | 通用（32+64 位） | 源需要 .py 爬虫时装这个，包更大 |"
+              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-python32.apk | 32 位 armeabi-v7a | 老盒子、老电视，源需要 .py 时 |"
+              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-python64.apk | 64 位 arm64-v8a | 新盒子、新电视、手机，源需要 .py 时 |"
+              echo ""
+              echo "java 版跑 jar 爬虫，默认选它；只有配置明确要 .py 源时才选 python 版。"
+            elif [ "${{ matrix.userName }}" == "takagen99" ]; then
+              echo "黑盒子（T 版 / taka 版）：点播 + 直播都支持，全黑现代界面，聚合搜索、阿里云盘挂载、多 jar、直播 EPG 预览。最低 ${{ matrix.minAndroid }}，**Android 4.x 装不了**。黑盒子包名与白盒子、彩盒子都不同，可以同时安装。"
+              echo ""
+              echo "### 支持哪些设备 / 怎么选"
+              echo ""
+              echo "| 文件 | 架构 / 品牌 | 适用机型 |"
+              echo "| --- | --- | --- |"
+              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-arm64-generic-java.apk | 64 位 / 通用 | 新盒子、新电视、手机、平板，首选 |"
+              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-armeabi-generic-java.apk | 32 位 / 通用 | 老盒子、老电视（Android 5.0+） |"
+              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-arm64-hisense-java.apk | 64 位 / 海信 | 海信电视 64 位 |"
+              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-armeabi-hisense-java.apk | 32 位 / 海信 | 海信电视 32 位 |"
+              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-arm64-generic-python.apk | 64 位 / 通用 | 新设备，源需要 .py 时 |"
+              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-armeabi-generic-python.apk | 32 位 / 通用 | 老设备，源需要 .py 时 |"
+              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-arm64-hisense-python.apk | 64 位 / 海信 | 海信电视 64 位，源需要 .py 时 |"
+              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-armeabi-hisense-python.apk | 32 位 / 海信 | 海信电视 32 位，源需要 .py 时 |"
+              echo ""
+              echo "不是海信电视不要装 hisense 版；黑盒子没有通用架构包，32 / 64 位必须选对，不确定架构时装白盒子 java 通用版。"
+            else
+              echo "彩盒子（OK 影视 / FongMi）：点播 + 直播都支持，深度定制、遥控器友好，解码兼容性好。最低 ${{ matrix.minAndroid }}，**Android 6 及以下装不了**。彩盒子包名与白盒子、黑盒子都不同，可以同时安装。"
+              echo ""
+              echo "### 支持哪些设备 / 怎么选（只保留 mobile、leanback 两个版）"
+              echo ""
+              echo "| 文件 | 版本 / 架构 | 适用机型 |"
+              echo "| --- | --- | --- |"
+              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-leanback-arm64_v8a.apk | 电视版 / 64 位 | 新电视、新盒子，遥控器操作，首选 |"
+              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-leanback-armeabi_v7a.apk | 电视版 / 32 位 | 老电视、老盒子，遥控器操作 |"
+              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-mobile-arm64_v8a.apk | 手机版 / 64 位 | 新手机、新平板，触摸操作 |"
+              echo "| TVBox_${{ matrix.userName }}_${{ env.tag }}-mobile-armeabi_v7a.apk | 手机版 / 32 位 | 老手机、老平板，触摸操作 |"
+              echo ""
+              echo "mobile 和 leanback 包名相同，不能同时装，装一个会覆盖另一个；电视、盒子装 leanback，手机、平板装 mobile。"
+            fi
+            echo ""
+            echo "### 本次更新（功能 / 修复）"
+            echo ""
+            echo '```'
+          } > "$LOG"
           if [ "${{ env.commit }}" == "${lastCommit}" ]; then
-            git log --pretty=format:%B ${{ env.commitS }} -1 |sed -e "s# \{2,\}#\n#g" -e "/^Merge \(pull\|branch\|remote\)/d" -e '/^$/d' |cat -n |sort -k2,2 -k1,1n |uniq -f1 |sort -k1,1n |cut -f2- >> apk/${{ matrix.userName }}-Release.log
+            git log --pretty=format:%B ${{ env.commitS }} -1 |sed -e "s# \{2,\}#\n#g" -e "/^Merge \(pull\|branch\|remote\)/d" -e '/^$/d' |cat -n |sort -k2,2 -k1,1n |uniq -f1 |sort -k1,1n |cut -f2- >> "$LOG"
           else
-            git log --pretty=format:%B ${{ env.commitS }}...${lastCommit:0:7} |sed -e "s# \{2,\}#\n#g" -e "/^Merge \(pull\|branch\|remote\)/d" -e '/^$/d' |cat -n |sort -k2,2 -k1,1n |uniq -f1 |sort -k1,1n |cut -f2- >> apk/${{ matrix.userName }}-Release.log
+            git log --pretty=format:%B ${{ env.commitS }}...${lastCommit:0:7} |sed -e "s# \{2,\}#\n#g" -e "/^Merge \(pull\|branch\|remote\)/d" -e '/^$/d' |cat -n |sort -k2,2 -k1,1n |uniq -f1 |sort -k1,1n |cut -f2- >> "$LOG"
           fi
-          echo -e '\n```' >> apk/${{ matrix.userName }}-Release.log
+          {
+            echo '```'
+            echo ""
+            echo "### 文件清单"
+            echo ""
+            ls -lh apk/*.apk | awk '{print "- " $9 " (" $5 ")"}'
+          } >> "$LOG"
       - name: Upload App To Artifact
         uses: actions/upload-artifact@v7
         if: ${{ env.commit }}
@@ -175,30 +279,14 @@ jobs:
           name: ${{ matrix.userName }}-${{ matrix.repoName }}
           path: |
             TVBoxOSC/apk/*
-      - name: Whether Or Not to Publish
-        if: ${{ inputs.donotpublish && env.commit }}
-        run: |
-          echo "commit=" >> $GITHUB_ENV
-      - name: Release and Upload Assets
-        uses: ncipollo/release-action@v1
-        if: ${{ env.commit }}
-        with:
-          name: ${{ env.tag }}
-          tag: ${{ env.tag }}
-          bodyFile: TVBoxOSC/apk/${{ matrix.userName }}-Release.log
-          allowUpdates: true
-          removeArtifacts: true
-          artifacts: |
-            TVBoxOSC/apk/*.apk
-            TVBoxOSC/apk/sourceCode-${{ env.commitS }}.*
       - name: Download Telegram Bot API Binary
-        if: ${{ env.commit }}
+        if: ${{ env.commit && !inputs.donotpublish }}
         uses: actions/download-artifact@v8
         with:
           name: telegram-bot-api-binary
           path: TVBoxOSC
       - name: Post To Telegram
-        if: ${{ env.commit }}
+        if: ${{ env.commit && !inputs.donotpublish }}
         working-directory: TVBoxOSC
         env:
           CHAT_ID: -1001734684817
@@ -212,20 +300,50 @@ jobs:
             mv ../.github/scripts/upload.py ./
             python upload.py
           fi
-      - name: Push to master
-        if: ${{ env.commit }}
+
+  publish:
+    # 一个 Release（tag: latest）装三个壳；哪个壳更新了，就只换那个壳
+    # 的包和说明段，其他壳不动、不重编。没有壳更新时什么都不做。
+    needs: build
+    if: ${{ !inputs.donotpublish }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Download build artifacts
+        uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+      - name: Merge into latest release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          rm -rf TVBoxOSC
-          git reset --hard
-          sed -i '/url =/d' ./.git/config
+          ls -R artifacts || true
+          python3 .github/scripts/merge_release_body.py \
+            --artifacts artifacts \
+            --repo ${{ github.repository }} \
+            --body-out combined.md
+          if [ -s combined.md ]; then
+            echo "combined.md 已生成，准备提交 README"
+          else
+            echo "没有壳更新，不发布、不提交"
+          fi
+      - name: Push README
+        if: ${{ hashFiles('combined.md') != '' }}
+        run: |
+          if [ ! -s combined.md ]; then echo "没有更新，跳过"; exit 0; fi
           git config --local user.name "github-actions[bot]"
           git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git remote set-url --add origin "https://${{ github.actor }}:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}"
-          git pull --rebase
-          sed -i "/${{ matrix.userName }}\/${{ matrix.repoName }}/s#Updated: [a-zA-Z0-9]*#Updated: ${{ env.commit }}#" README.md
-          git add --all
-          git commit -m "${{ env.commit }}"
-          git push -u -f origin master
+          git add README.md
+          if git diff --cached --quiet; then
+            echo "README 无变化，跳过提交"
+          else
+            git commit -m "更新已发布壳的源码记录"
+            git pull --rebase
+            git push origin master
+          fi
 
   telegram-bot-api:
     name: Telegram Bot API
@@ -268,7 +386,8 @@ jobs:
           path: telegram-bot-api-binary
 
   clean:
-    needs: build
+    needs: [build, publish]
+    if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Delete older workflow runs and artifacts

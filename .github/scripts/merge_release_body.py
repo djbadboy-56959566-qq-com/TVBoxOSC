@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+"""Merge per-shell release notes into one evergreen `latest` release.
+
+One Release (tag `latest`) holds all three shells: white / black / OK.
+Only a shell whose upstream moved is rebuilt; this script only replaces
+that shell's section (between <!-- BEGIN <key> --> markers) and only
+re-uploads that shell's APKs (--clobber). Other shells' sections and
+assets are left untouched, and no other shell is recompiled.
+
+Usage (in the publish job):
+  python3 .github/scripts/merge_release_body.py \
+      --artifacts artifacts --repo owner/repo --body-out combined.md
+  # --dry-run: only write combined.md and update README.md, no gh calls.
+
+Artifacts layout: artifacts/<user>-<repo>/*-Release.log + *.apk
+Release.log first line is "## <shell> — <tag>", and it contains a
+"Commit: <40-hex>" line used to update README.md.
+"""
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ORDER = ["white", "black", "ok"]
+USER_TO_KEY = {
+    "q215613905": "white",
+    "takagen99": "black",
+    "FongMi": "ok",
+}
+HEADER = """# TVBox 合集 — 最新版
+
+一个 Release 里有三个壳：⬜ 白盒子、⬛ 黑盒子、🟦 彩盒子（OK 影视）。
+只更新了哪个壳，就只换那个壳的包和说明，其他壳不动，不重编。
+
+| 壳 | 源码 | 手机版 / 电视版 | 最低安卓 |
+| --- | --- | --- | --- |
+| ⬜ 白盒子 | q215613905/TVBoxOS | 不分手机/电视版，只有一个电视界面 | Android 4.4+ |
+| ⬛ 黑盒子 | takagen99/Box | 不分手机/电视版，只有一个电视界面 | Android 5.0+ |
+| 🟦 彩盒子 | FongMi/TV（fongmi 分支） | 分 mobile 手机版 / leanback 电视版，两个版 | Android 7.0+ |
+
+白盒子、黑盒子、彩盒子包名各不相同，可以同时安装；彩盒子的 mobile 和 leanback 包名相同，不能同时装，装一个会覆盖另一个。
+"""
+
+
+def run(cmd, **kw):
+    return subprocess.run(cmd, check=True, text=True, capture_output=True, **kw)
+
+
+def gh_api(repo, path):
+    """GET via gh; return (status, parsed json or None)."""
+    try:
+        r = run(["gh", "api", f"repos/{repo}/{path}"])
+        return 200, json.loads(r.stdout or "{}")
+    except subprocess.CalledProcessError as e:
+        if "404" in (e.stderr or ""):
+            return 404, None
+        raise
+
+
+def extract_sections(body):
+    sections = {}
+    for key in ORDER:
+        m = re.search(
+            rf"<!-- BEGIN {key} -->\n(.*?)\n<!-- END {key} -->",
+            body or "", re.S)
+        if m:
+            sections[key] = m.group(1).strip()
+    return sections
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--artifacts", required=True)
+    ap.add_argument("--repo", required=True)
+    ap.add_argument("--body-out", required=True)
+    ap.add_argument("--readme", default="README.md")
+    ap.add_argument("--tag", default="latest")
+    ap.add_argument("--dry-run", action="store_true")
+    args = ap.parse_args()
+
+    artifacts = Path(args.artifacts)
+    updated = {}  # key -> {"log": Path, "commit": str, "apks": [Path]}
+    for log in sorted(artifacts.rglob("*-Release.log")):
+        user = log.name.rsplit("-Release.log", 1)[0]
+        key = USER_TO_KEY.get(user)
+        if not key:
+            continue
+        text = log.read_text(encoding="utf-8")
+        m = re.search(r"Commit：\s*([0-9a-f]{40})", text)
+        commit = m.group(1) if m else ""
+        apks = sorted(log.parent.glob("*.apk"))
+        updated[key] = {"log": log, "text": text.strip(),
+                        "commit": commit, "apks": apks}
+    if not updated:
+        print("no shell updated in this run, nothing to publish")
+        Path(args.body_out).write_text("", encoding="utf-8")
+        return 0
+
+    # Current combined body.
+    if args.dry_run:
+        cur = Path("current_body.md")
+        body = cur.read_text(encoding="utf-8") if cur.exists() else ""
+    else:
+        status, rel = gh_api(args.repo, f"releases/tags/{args.tag}")
+        body = rel.get("body", "") if status == 200 and rel else ""
+    sections = extract_sections(body)
+    for key, info in updated.items():
+        sections[key] = info["text"]
+
+    parts = [HEADER.rstrip()]
+    for key in ORDER:
+        if key in sections:
+            parts.append(f"<!-- BEGIN {key} -->\n{sections[key]}\n<!-- END {key} -->")
+    combined = "\n\n".join(parts) + "\n"
+    Path(args.body_out).write_text(combined, encoding="utf-8")
+
+    # README: update the Updated: hash for each updated shell.
+    readme = Path(args.readme)
+    if readme.exists():
+        text = readme.read_text(encoding="utf-8")
+        for key, info in updated.items():
+            if not info["commit"]:
+                continue
+            user = next(u for u, k in USER_TO_KEY.items() if k == key)
+            # README line: - [user/Repo](...) (Updated: <sha>)
+            text, n = re.subn(
+                rf"({re.escape(user)}/[^\s\)]+.*?Updated: )[0-9a-f]{{40}}",
+                rf"\g<1>{info['commit']}", text, count=1)
+            print(f"README {user}: updated={n}")
+        readme.write_text(text, encoding="utf-8")
+
+    if args.dry_run:
+        print(f"dry-run: combined body -> {args.body_out}")
+        return 0
+
+    # Upload only the updated shells' APKs, replacing same-name assets.
+    status, rel = gh_api(args.repo, f"releases/tags/{args.tag}")
+    created = False
+    if status == 404:
+        run(["gh", "release", "create", args.tag, "--title", "最新合集",
+             "--notes-file", args.body_out, "--repo", args.repo])
+        created = True
+    for info in updated.values():
+        for apk in info["apks"]:
+            run(["gh", "release", "upload", args.tag, str(apk),
+                 "--clobber", "--repo", args.repo])
+            print(f"uploaded {apk.name}")
+    if not created:
+        run(["gh", "release", "edit", args.tag, "--notes-file",
+             args.body_out, "--repo", args.repo])
+    print(f"published to tag {args.tag}: {', '.join(sorted(updated))}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
